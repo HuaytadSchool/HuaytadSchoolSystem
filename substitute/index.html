@@ -3931,24 +3931,40 @@
         cachedTeachers = res || [];
         teachersLoaded = true;
         var options = '<option value="">-- เลือกครูผู้สอน --</option>';
-        res.forEach(function (t) {
+        cachedTeachers.forEach(function (t) {
           options += '<option value="' + t.id + '">' + t.id + ' - ' + t.name + '</option>';
         });
         var smartAbsent = document.getElementById('smartAbsent');
         var schedFilter = document.getElementById('schedFilterTeacher');
         var statsFilter = document.getElementById('statsFilterTeacher');
-        if (smartAbsent) smartAbsent.innerHTML = options;
+
+        // Preserve currently selected teacher values so background refreshes never wipe them
+        if (smartAbsent) {
+          var prevSmartAbsent = smartAbsent.value || currentScheduleTeacherId || '';
+          smartAbsent.innerHTML = options;
+          if (prevSmartAbsent && cachedTeachers.some(function (t) { return String(t.id) === String(prevSmartAbsent); })) {
+            smartAbsent.value = prevSmartAbsent;
+          }
+        }
         if (schedFilter) {
+          var prevSchedFilter = schedFilter.value || '';
           schedFilter.innerHTML = '<option value="">รายชื่อครูทั้งหมด</option>';
-          res.forEach(function (t) {
+          cachedTeachers.forEach(function (t) {
             schedFilter.innerHTML += '<option value="' + t.id + '">' + t.id + ' - ' + t.name + '</option>';
           });
+          if (prevSchedFilter && cachedTeachers.some(function (t) { return String(t.id) === String(prevSchedFilter); })) {
+            schedFilter.value = prevSchedFilter;
+          }
         }
         if (statsFilter) {
+          var prevStatsFilter = statsFilter.value || 'all';
           statsFilter.innerHTML = '<option value="all">-- ครูทั้งหมด --</option>';
-          res.forEach(function (t) {
+          cachedTeachers.forEach(function (t) {
             statsFilter.innerHTML += '<option value="' + t.id + '">' + t.id + ' - ' + t.name + '</option>';
           });
+          if (prevStatsFilter === 'all' || cachedTeachers.some(function (t) { return String(t.id) === String(prevStatsFilter); })) {
+            statsFilter.value = prevStatsFilter;
+          }
         }
       }).withFailureHandler(function (err) {
         showToast('ไม่สามารถโหลดข้อมูลครูได้: ' + err.message, 'error');
@@ -4250,6 +4266,9 @@
        TAB 2: SMART ASSIGN SUB
     ═══════════════════════════════════════════════ */
     var currentScheduleData = [];
+    var currentScheduleTeacherId = '';
+    var currentScheduleDate = '';
+    var _scheduleFetchSeq = 0;
 
     function handleSmartTypeChange() {
       var typeVal = document.getElementById('smartType').value;
@@ -4332,10 +4351,18 @@
       var submitWrap = document.getElementById('smartSubmitWrapper');
 
       if (!dateVal || !teacherVal) {
+        currentScheduleData = [];
+        currentScheduleTeacherId = '';
+        currentScheduleDate = '';
         container.innerHTML = '';
         submitWrap.style.display = 'none';
         return;
       }
+
+      var fetchSeq = ++_scheduleFetchSeq;
+      currentScheduleData = [];
+      currentScheduleTeacherId = '';
+      currentScheduleDate = '';
 
       document.getElementById('scheduleLoader').style.display = 'flex';
       document.getElementById('scheduleEmpty').style.display = 'none';
@@ -4343,8 +4370,17 @@
       submitWrap.style.display = 'none';
 
       google.script.run.withSuccessHandler(function (res) {
+        if (fetchSeq !== _scheduleFetchSeq) return; // Ignore stale response
         document.getElementById('scheduleLoader').style.display = 'none';
         currentScheduleData = res || [];
+        currentScheduleTeacherId = teacherVal;
+        currentScheduleDate = dateVal;
+
+        // Ensure dropdown still reflects the fetched teacher (in case of concurrent refresh)
+        var smartAbsentEl = document.getElementById('smartAbsent');
+        if (smartAbsentEl && !smartAbsentEl.value) {
+          smartAbsentEl.value = teacherVal;
+        }
 
         if (!res || res.length === 0) {
           document.getElementById('scheduleEmpty').style.display = 'block';
@@ -4353,16 +4389,34 @@
 
         renderSmartCards();
       }).withFailureHandler(function (err) {
+        if (fetchSeq !== _scheduleFetchSeq) return;
         document.getElementById('scheduleLoader').style.display = 'none';
         showToast('ไม่สามารถโหลดตารางสอนได้: ' + err.message, 'error');
       }).getTeacherScheduleForDate(teacherVal, dateVal);
     }
 
     function submitSmartAssign() {
-      var dateVal = document.getElementById('smartDate').value;
-      var absentTeacher = document.getElementById('smartAbsent').value;
+      var dateVal = document.getElementById('smartDate').value || currentScheduleDate;
+      var smartAbsentEl = document.getElementById('smartAbsent');
+      var absentTeacher = (smartAbsentEl ? smartAbsentEl.value : '') || currentScheduleTeacherId;
       var typeVal = document.getElementById('smartType').value;
       var timeframeVal = document.querySelector('input[name="smartTimeframe"]:checked').value;
+
+      if (!dateVal) {
+        showToast('กรุณาเลือกวันที่ก่อนบันทึก', 'warning');
+        return;
+      }
+      if (!absentTeacher) {
+        showToast('กรุณาเลือกครูผู้สอนที่ลาก่อนบันทึก', 'warning');
+        return;
+      }
+      if (currentScheduleTeacherId && String(absentTeacher) !== String(currentScheduleTeacherId)) {
+        showToast('รายชื่อครูที่ลาไม่ตรงกับตารางสอนที่แสดง กรุณาเลือกครูใหม่อีกครั้ง', 'warning');
+        return;
+      }
+      if (smartAbsentEl && !smartAbsentEl.value) {
+        smartAbsentEl.value = absentTeacher;
+      }
 
       if (typeVal === 'Other') {
         var otherReason = document.getElementById('smartOtherType').value.trim();
@@ -4387,10 +4441,11 @@
         if (sel.value) {
           var idx = parseInt(sel.getAttribute('data-index'));
           var item = currentScheduleData[idx];
+          var resolvedAbsent = absentTeacher || (item && item.teacherId) || '';
           requests.push({
             date: dateVal,
             type: finalTypeVal,
-            absentTeacher: absentTeacher,
+            absentTeacher: resolvedAbsent,
             period: item.period,
             subject: item.subject,
             classLevel: item.classLevel,
@@ -4401,6 +4456,10 @@
 
       if (requests.length === 0) {
         showToast('กรุณาเลือกครูสอนแทนอย่างน้อย 1 คน', 'warning');
+        return;
+      }
+      if (requests.some(function (r) { return !r.absentTeacher; })) {
+        showToast('ไม่พบรหัสครูผู้ลา กรุณาเลือกครูผู้ลาใหม่อีกครั้ง', 'error');
         return;
       }
 
@@ -4441,6 +4500,8 @@
           document.getElementById('periodsContainer').innerHTML = '';
           document.getElementById('smartSubmitWrapper').style.display = 'none';
           currentScheduleData = [];
+          currentScheduleTeacherId = '';
+          currentScheduleDate = '';
           switchTab('dashboard');
         } else {
           showToast(res ? res.message : 'บันทึกไม่สำเร็จ', 'error');
