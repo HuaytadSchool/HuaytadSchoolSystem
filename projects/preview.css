@@ -1,0 +1,436 @@
+/* ============================================================================
+ * preview.css — A4 Official Thai Document Preview & Print Engine
+ * Ported & enhanced from HuaytadBudget Preview Engine for Project Finance
+ * ============================================================================ */
+
+@font-face {
+  font-family: 'TH Sarabun New';
+  src: url('../fonts/THSarabunNew.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'TH Sarabun New';
+  src: url('../fonts/THSarabunNew-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --f-doc: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', serif;
+}
+
+.print-bg {
+  position: fixed;
+  inset: 0;
+  background: #475569;
+  z-index: 2000;
+  overflow: auto;
+  padding: 0 0 48px;
+}
+
+.print-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: #0f172a;
+  color: #f8fafc;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pv-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pv-title {
+  margin-right: auto;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pv-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.pv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: #fff;
+  color: #0f172a;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.pv-btn:hover { filter: brightness(0.95); }
+.pv-btn:active { transform: scale(0.98); }
+.pv-btn:disabled { opacity: 0.6; cursor: wait; }
+.pv-btn.pri { background: #2563eb; color: #fff; border-color: #2563eb; }
+.pv-btn.drv { background: #059669; color: #fff; border-color: #059669; }
+.pv-btn.ghost { background: rgba(255, 255, 255, 0.12); color: #fff; border-color: rgba(255, 255, 255, 0.2); }
+.pv-btn.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+
+.pl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 12.5px;
+}
+.pl-g {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.pl-g label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.pl-g select {
+  background: #1e293b;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+}
+.pl-g button {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  padding: 4px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.pl-g button:hover { background: rgba(255, 255, 255, 0.24); }
+.pl-g button.on { background: #f59e0b; color: #0f172a; border-color: #f59e0b; }
+
+.pv-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px;
+  gap: 18px;
+}
+
+/* ---------- กระดาษ A4 มาตรฐานราชการ ---------- */
+.sheet {
+  position: relative;
+  background: #ffffff;
+  color: #000000;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 18mm 18mm 18mm 24mm;
+  font-family: var(--f-doc);
+  font-size: calc(16pt * var(--k, 1));
+  line-height: 1.35;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+}
+.sheet.land {
+  width: 297mm;
+  min-height: 210mm;
+  padding: 14mm 16mm 14mm 18mm;
+}
+.sheet.narrow {
+  padding: 10mm 12mm 10mm 14mm;
+}
+.sheet.memo {
+  padding: 20mm 20mm 18mm 25mm;
+}
+.sheet.memo.narrow {
+  padding: 12mm 14mm 12mm 16mm;
+}
+.sheet.editing {
+  outline: 3px dashed #f59e0b;
+  outline-offset: -6px;
+  cursor: text;
+}
+.sheet.editing:focus {
+  outline-color: #10b981;
+}
+.sheet * {
+  color: #000;
+  box-sizing: border-box;
+}
+
+.sheet h1.doc {
+  font-size: 1.35em;
+  font-weight: 700;
+  text-align: center;
+  margin: 0 0 3mm;
+  line-height: 1.25;
+}
+.sheet h2.doc {
+  font-size: 1.15em;
+  font-weight: 700;
+  margin: 4mm 0 2mm;
+}
+.sheet p {
+  margin: 0 0 2mm;
+}
+.sheet .c { text-align: center; }
+.sheet .r { text-align: right; }
+.sheet .b { font-weight: 700; }
+.sheet .indent { text-indent: 2.2cm; }
+.sheet .small { font-size: 0.9em; }
+
+/* หัวบันทึกข้อความ + ครุฑ */
+.memo-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 8mm;
+  margin-bottom: 3mm;
+}
+.memo-head img.garuda {
+  width: 15mm;
+  height: auto;
+  flex: none;
+}
+.memo-head .t {
+  font-size: 1.85em;
+  font-weight: 700;
+  flex: 1;
+  text-align: center;
+  padding-right: 15mm;
+  line-height: 1.1;
+}
+.memo-line {
+  display: flex;
+  align-items: baseline;
+  gap: 2.5mm;
+  margin-bottom: 1mm;
+}
+.memo-line b {
+  white-space: nowrap;
+}
+.memo-line .fill {
+  flex: 1;
+  border-bottom: 1px dotted #000;
+  padding: 0 2mm;
+  min-height: 1.25em;
+}
+.memo-hr {
+  border: 0;
+  border-top: 1.2px solid #000;
+  margin: 2.5mm 0 4mm;
+}
+
+.dot-fill {
+  display: inline-block;
+  border-bottom: 1px dotted #000;
+  padding: 0 3mm;
+  min-width: 24mm;
+}
+.chk {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+  font-weight: 700;
+}
+
+/* ตารางเอกสารราชการ */
+.sheet table.d {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 2.5mm 0 3mm;
+  font-size: 0.96em;
+  line-height: 1.28;
+}
+.sheet table.d th,
+.sheet table.d td {
+  border: 1px solid #000;
+  padding: 1.5mm 2.5mm;
+  vertical-align: top;
+}
+.sheet table.d th {
+  font-weight: 700;
+  text-align: center;
+  vertical-align: middle;
+  background: #f8fafc;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.sheet table.d td.n {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sheet table.d td.nw {
+  white-space: nowrap;
+}
+.sheet table.d tr.tot td {
+  font-weight: 700;
+}
+
+.sheet table.plain {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 2mm 0;
+}
+.sheet table.plain td {
+  padding: 1mm 2mm;
+  vertical-align: top;
+}
+.sheet table.plain td.n {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* กล่องความเห็น 2 คอลัมน์ (แบบ หต.) */
+.opinion-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  border: 1px solid #000;
+  margin-top: 3mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.opinion-cell {
+  padding: 3mm 4mm;
+  font-size: 0.93em;
+  line-height: 1.32;
+}
+.opinion-cell:first-child {
+  border-right: 1px solid #000;
+}
+
+/* บล็อกลายเซ็น */
+.sig-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 5mm;
+  break-inside: avoid;
+}
+.sig-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8mm;
+  margin-top: 6mm;
+  break-inside: avoid;
+}
+.sig-row-3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4mm;
+  margin-top: 6mm;
+  break-inside: avoid;
+}
+.sig-box {
+  text-align: center;
+  line-height: 1.45;
+  min-width: 68mm;
+}
+.sig-dots {
+  display: inline-block;
+  border-bottom: 1px dotted #000;
+  min-width: 44mm;
+}
+
+/* ภาคผนวกภาพกิจกรรม 2 คอลัมน์ */
+.photo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5mm;
+  margin-top: 4mm;
+}
+.photo-card {
+  border: 1px solid #000;
+  padding: 2mm;
+  text-align: center;
+  break-inside: avoid;
+}
+.photo-card img {
+  width: 100%;
+  height: 58mm;
+  object-fit: cover;
+  display: block;
+}
+.photo-cap {
+  font-size: 0.88em;
+  margin-top: 1.5mm;
+}
+
+.form-code-tag {
+  position: absolute;
+  top: 10mm;
+  right: 18mm;
+  font-size: 0.9em;
+  font-weight: 700;
+  border: 1px solid #000;
+  padding: 0.5mm 3mm;
+}
+
+.pg-no {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 7mm;
+  text-align: center;
+  font-size: 0.82em;
+  color: #333;
+}
+
+/* Responsive preview on mobile screens */
+@media (max-width: 820px) {
+  .pv-pages {
+    align-items: flex-start;
+    overflow-x: auto;
+  }
+}
+
+@page { size: A4 portrait; margin: 0; }
+@page land { size: A4 landscape; margin: 0; }
+
+@media print {
+  body.printing > *:not(.print-bg) { display: none !important; }
+  body.printing { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  .print-bg { position: static; background: #fff; padding: 0; overflow: visible; }
+  .print-bar { display: none !important; }
+  .pv-pages { padding: 0; gap: 0; display: block; }
+  .sheet {
+    margin: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    page-break-after: always;
+    break-after: page;
+    min-height: auto;
+  }
+  .sheet.land { page: land; }
+  .sheet:last-child { page-break-after: auto; break-after: auto; }
+}

@@ -54,7 +54,9 @@
 
 /* เอกสารพิมพ์ทางราชการ: บังคับทุก element ภายในให้ใช้ TH Sarabun New (กันกฎ * ด้านบนทับ) */
 .print-document,
-.print-document * {
+.print-document *,
+.sheet,
+.sheet * {
   font-family: 'TH Sarabun New', 'THSarabunNew', 'TH SarabunPSK', sans-serif !important;
 }
 
@@ -923,6 +925,11 @@ input.filter-select {
   background: #dbeafe;
 }
 
+/* ให้หน้าต่างพรีวิว HTPreview อยู่เหนือทุก Modal/Overlay ในระบบ */
+.print-bg {
+  z-index: 9999 !important;
+}
+
 /* ==========================================================================
    Print Layout Styles (@media print) for A4 Paper
    ========================================================================== */
@@ -961,8 +968,8 @@ input.filter-select {
     display: none !important;
   }
 
-  /* แสดงเฉพาะเนื้อหาเอกสารที่จะพิมพ์ */
-  #printable-area {
+  /* ซ่อนข้อความเมื่อใช้ร่วมกับ HTPreview (body.printing) */
+  body:not(.printing) #printable-area {
     display: block !important;
     width: 100% !important;
     margin: 0 !important;

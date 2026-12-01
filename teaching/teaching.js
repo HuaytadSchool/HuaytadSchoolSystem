@@ -3264,62 +3264,47 @@ function formatThaiFullDate(val) {
   return `${d.getDate()} ${THAI_MONTHS_FULL[d.getMonth()]} ${d.getFullYear() + 543}`;
 }
 
+function openTeachingPreview(sheetsHtml, title, docKey) {
+  if (window.HTPreview && typeof window.HTPreview.openDocPreview === 'function') {
+    window.HTPreview.openDocPreview(sheetsHtml, {
+      title: title || 'เอกสารราชการ',
+      docKey: docKey || 'teaching_doc',
+      toast: (msg, isErr) => showToast(msg, isErr ? 'error' : 'success')
+    });
+    return;
+  }
+  const printArea = document.getElementById('printable-area');
+  if (printArea) {
+    printArea.innerHTML = sheetsHtml;
+    window.print();
+  }
+}
+
 function buildMemoHeaderHtml(subjectText, dateText) {
   const garudaUrl = new URL('../img/garuda.png', document.baseURI).href;
   return `
-    <div style="display:flex; align-items:flex-end; gap:12px; min-height:1.5cm; margin-bottom:4px;">
-      <div style="flex:none;">
-        <img class="print-garuda-img" src="${garudaUrl}" alt="ตราครุฑ" width="52" height="57" style="height:1.5cm; width:auto; display:block;">
-      </div>
-      <div style="flex:1; text-align:center; padding-right:52px;">
-        <div style="font-size:29pt; font-weight:bold; line-height:1;">บันทึกข้อความ</div>
-      </div>
+    <div class="memo-head">
+      <img class="garuda" src="${garudaUrl}" alt="ตราครุฑ">
+      <div class="t">บันทึกข้อความ</div>
     </div>
-
-    <div style="font-size:16pt; font-weight:normal; padding-bottom:6px; margin-bottom:8px;">
-      <div style="display:flex; align-items:baseline;">
-        <strong style="flex:none;">ส่วนราชการ</strong>
-        <span style="flex:1; border-bottom:1px dotted #000; padding-left:8px; line-height:1.15;">โรงเรียนบ้านห้วยตาด สำนักงานเขตพื้นที่การศึกษาประถมศึกษาเลย เขต 1</span>
-      </div>
-      <div style="display:flex; align-items:baseline; gap:6px; margin-top:3px;">
-        <div style="flex:1; display:flex; align-items:baseline;">
-          <strong style="flex:none;">ที่</strong>
-          <span style="flex:1; border-bottom:1px dotted #000; padding-left:8px; line-height:1.15;">ศธ 04136.0411/</span>
-        </div>
-        <div style="flex:1; display:flex; align-items:baseline;">
-          <strong style="flex:none;">วันที่</strong>
-          <span style="flex:1; border-bottom:1px dotted #000; padding-left:8px; line-height:1.15;">${esc(dateText)}</span>
-        </div>
-      </div>
-      <div style="display:flex; align-items:baseline; margin-top:3px;">
-        <strong style="flex:none;">เรื่อง</strong>
-        <span style="flex:1; border-bottom:1px dotted #000; padding-left:8px; line-height:1.15;">${esc(subjectText)}</span>
-      </div>
+    <div class="memo-line">
+      <b>ส่วนราชการ</b>
+      <span class="fill">โรงเรียนบ้านห้วยตาด สำนักงานเขตพื้นที่การศึกษาประถมศึกษาเลย เขต 1</span>
     </div>
-
-    <div style="font-size:16pt; font-weight:normal; margin-bottom:10px;">
-      <strong>เรียน</strong>&nbsp;&nbsp;ผู้อำนวยการโรงเรียนบ้านห้วยตาด
+    <div class="memo-line">
+      <b>ที่</b>
+      <span class="fill">ศธ 04136.0411/</span>
+      <b>วันที่</b>
+      <span class="fill">${esc(dateText)}</span>
+    </div>
+    <div class="memo-line">
+      <b>เรื่อง</b>
+      <span class="fill">${esc(subjectText)}</span>
+    </div>
+    <div style="margin:2.5mm 0 3mm;">
+      <b>เรียน</b>&nbsp;&nbsp;ผู้อำนวยการโรงเรียนบ้านห้วยตาด
     </div>
   `;
-}
-
-function triggerMemoPrint(printArea) {
-  const imgs = Array.from(printArea.querySelectorAll('.print-garuda-img, .print-doc-logo'));
-  const waitImgs = Promise.all(imgs.map(img => (
-    img.complete && img.naturalWidth
-      ? Promise.resolve()
-      : new Promise(res => { img.onload = res; img.onerror = res; })
-  )));
-  const waitFonts = (document.fonts && document.fonts.load)
-    ? Promise.all([
-        document.fonts.load("16pt 'TH Sarabun New'", 'ก'),
-        document.fonts.load("bold 16pt 'TH Sarabun New'", 'ก')
-      ]).then(() => document.fonts.ready)
-    : Promise.resolve();
-  const timeout = new Promise(res => setTimeout(res, 4000));
-  Promise.race([Promise.all([waitImgs, waitFonts]), timeout])
-    .catch(() => {})
-    .then(() => requestAnimationFrame(() => window.print()));
 }
 
 /**
@@ -3392,28 +3377,24 @@ function printSummaryReport() {
 
   const reporterRoleTitle = isPersonal ? 'ตำแหน่ง ครูผู้สอน' : 'หัวหน้างานวิชาการ / ผู้รายงาน';
 
-  const printHtml = `
-    <article class="print-document" style="font-family:'TH Sarabun New','THSarabunNew','TH SarabunPSK','Sarabun',sans-serif; color:#000; font-size:16pt; font-weight:normal; line-height:1.2;">
+  const sheetHtml = `
+    <div class="sheet memo">
       ${buildMemoHeaderHtml(memoSubject, todayThaiFull)}
 
-      <div style="font-size:16pt; font-weight:normal; text-align:left;">
-        <p style="text-indent:2.5cm; margin:0 0 8px 0;">
-          ${introParagraph}
-        </p>
-      </div>
+      <p class="indent">${introParagraph}</p>
 
-      <table class="print-table" style="font-size:13.5pt; line-height:1.15; margin:6px 0 10px 0;">
+      <table class="d" style="font-size:0.86em; margin:3mm 0;">
         <thead>
           <tr>
-            <th style="width:28px;">ที่</th>
-            <th style="width:62px;">รหัสวิชา</th>
+            <th style="width:26px;">ที่</th>
+            <th style="width:60px;">รหัสวิชา</th>
             <th>ชื่อรายวิชา</th>
-            <th style="width:45px;">ชั้น</th>
-            ${isPersonal ? '' : '<th style="width:110px;">ครูผู้สอน</th>'}
+            <th style="width:44px;">ชั้น</th>
+            ${isPersonal ? '' : '<th style="width:105px;">ครูผู้สอน</th>'}
             <th>หน่วย / แผนการสอน</th>
-            <th style="width:82px;">สถานะ</th>
-            <th style="width:72px;">วันที่ส่ง</th>
-            <th style="width:65px;">หมายเหตุ</th>
+            <th style="width:80px;">สถานะ</th>
+            <th style="width:70px;">วันที่ส่ง</th>
+            <th style="width:60px;">หมายเหตุ</th>
           </tr>
         </thead>
         <tbody>
@@ -3421,30 +3402,24 @@ function printSummaryReport() {
         </tbody>
       </table>
 
-      <div style="font-size:16pt; font-weight:normal; text-align:left;">
-        <p style="text-indent:2.5cm; margin:0 0 12px 0;">
-          จึงเรียนมาเพื่อโปรดทราบและพิจารณา
-        </p>
-      </div>
+      <p class="indent">จึงเรียนมาเพื่อโปรดทราบและพิจารณา</p>
 
-      <div class="print-signature-section" style="margin-top:20px; font-size:16pt; font-weight:normal; line-height:1.25;">
-        <div class="print-signature-box" style="font-size:16pt; line-height:1.25;">
-          <div>ลงชื่อ ............................................... ผู้รายงาน</div>
-          <div>(${esc(reporterName) || '...............................................'})</div>
-          <div>${reporterRoleTitle}</div>
+      <div class="sig-row">
+        <div class="sig-box">
+          <p>ลงชื่อ <span class="sig-dots"></span> ผู้รายงาน</p>
+          <p>(${esc(reporterName) || '<span class="sig-dots"></span>'})</p>
+          <p>${reporterRoleTitle}</p>
         </div>
-        <div class="print-signature-box" style="font-size:16pt; line-height:1.25;">
-          <div>ลงชื่อ ............................................... ผู้รับรอง</div>
-          <div>(${esc(directorName) || '...............................................'})</div>
-          <div>ผู้อำนวยการโรงเรียนบ้านห้วยตาด</div>
+        <div class="sig-box">
+          <p>ลงชื่อ <span class="sig-dots"></span> ผู้รับรอง</p>
+          <p>(${esc(directorName) || '<span class="sig-dots"></span>'})</p>
+          <p>ผู้อำนวยการโรงเรียนบ้านห้วยตาด</p>
         </div>
       </div>
-    </article>
+    </div>
   `;
 
-  const printArea = document.getElementById('printable-area');
-  printArea.innerHTML = printHtml;
-  triggerMemoPrint(printArea);
+  openTeachingPreview(sheetHtml, memoSubject, isPersonal ? 'teaching_summary_mine' : 'teaching_summary_all');
 }
 
 /**
@@ -3494,70 +3469,61 @@ function printPlanSheet(planId) {
   const isHeadChecked = plan.status === 'Pending_Academic' || isApproved;
   const directorName = plan.director_name || (state.reportsData && state.reportsData.directorName) || state.directorName || '';
   const reviewNoteText = esc(plan.latest_review_note) || (isHeadChecked ? 'แผนการจัดการเรียนรู้ครบถ้วนตามองค์ประกอบ' : '.............................................................');
-  const chkBox = (on) => `<span style="display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;border:1px solid #000;vertical-align:middle;margin-right:4px;font-size:10px;font-weight:bold;line-height:1;">${on ? '✓' : '&nbsp;'}</span>`;
+  const chkBox = (on) => `<span class="chk" style="border:1px solid #000; margin-right:4px; font-size:0.75em; line-height:1.1;">${on ? '✓' : '&nbsp;'}</span>`;
 
-  const printHtml = `
-    <article class="print-document" style="font-family:'TH Sarabun New','THSarabunNew','TH SarabunPSK','Sarabun',sans-serif; color:#000; font-size:16pt; font-weight:normal; line-height:1.2;">
+  const sheetHtml = `
+    <div class="sheet memo">
       ${buildMemoHeaderHtml(`ขออนุญาตส่งแผนการจัดการเรียนรู้ ภาคเรียนที่ ${plan.term_name || '-'}`, submittedThaiFull)}
 
-      <!-- เนื้อหาบันทึกข้อความ (ฟอนต์ TH Sarabun New 16pt ตัวปกติ ย่อหน้า 2.5 ซม.) -->
-      <div style="font-size:16pt; font-weight:normal; text-align:left;">
-        <p style="text-indent:2.5cm; margin:0 0 6px 0;">
-          ด้วยข้าพเจ้า ${esc(plan.teacher_name)} ตำแหน่ง ครูผู้สอน กลุ่มสาระการเรียนรู้${esc(plan.group_name || '-')}
-          ได้จัดทำแผนการจัดการเรียนรู้ รายวิชา ${esc(plan.subject_code)} ${esc(plan.subject_name)}
-          ระดับชั้น ${esc(plan.classroom)} เรื่อง ${esc(plan.unit_title)}
-          จำนวน ${plan.teaching_hours || 0} ชั่วโมง (ฉบับที่ ${plan.version || 1} รอบการส่ง ${esc(plan.round_title)}) เสร็จสิ้นเรียบร้อยแล้ว
-        </p>
-        <p style="text-indent:2.5cm; margin:0 0 14px 0;">
-          จึงเรียนมาเพื่อโปรดพิจารณาอนุญาตให้นำแผนการจัดการเรียนรู้ดังกล่าวไปใช้ในการจัดกิจกรรมการเรียนรู้ต่อไป
-        </p>
-      </div>
+      <p class="indent">
+        ด้วยข้าพเจ้า ${esc(plan.teacher_name)} ตำแหน่ง ครูผู้สอน กลุ่มสาระการเรียนรู้${esc(plan.group_name || '-')}
+        ได้จัดทำแผนการจัดการเรียนรู้ รายวิชา ${esc(plan.subject_code)} ${esc(plan.subject_name)}
+        ระดับชั้น ${esc(plan.classroom)} เรื่อง ${esc(plan.unit_title)}
+        จำนวน ${plan.teaching_hours || 0} ชั่วโมง (ฉบับที่ ${plan.version || 1} รอบการส่ง ${esc(plan.round_title)}) เสร็จสิ้นเรียบร้อยแล้ว
+      </p>
+      <p class="indent">
+        จึงเรียนมาเพื่อโปรดพิจารณาอนุญาตให้นำแผนการจัดการเรียนรู้ดังกล่าวไปใช้ในการจัดกิจกรรมการเรียนรู้ต่อไป
+      </p>
 
-      <!-- ลงชื่อผู้เสนอ (ครูผู้สอน) เริ่มกึ่งกลางหน้ากระดาษตรงกับ วันที่ -->
-      <div style="display:flex; justify-content:flex-end; margin:24px 0 22px 0; font-size:16pt; font-weight:normal;">
-        <div style="width:50%; text-align:center; line-height:1.25;">
-          <div>ลงชื่อ ...................................................</div>
-          <div>(${esc(plan.teacher_name)})</div>
-          <div>ตำแหน่ง ครูผู้สอน</div>
+      <div class="sig-wrap">
+        <div class="sig-box">
+          <p>ลงชื่อ <span class="sig-dots"></span></p>
+          <p>(${esc(plan.teacher_name)})</p>
+          <p>ตำแหน่ง ครูผู้สอน</p>
         </div>
       </div>
 
-      <!-- ส่วนความเห็นและคำสั่ง (2 ระดับ - ฟอนต์ 16pt ตัวปกติ) -->
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; padding-top:10px; font-size:16pt; font-weight:normal; line-height:1.2; page-break-inside:avoid;">
-        <div style="display:flex; flex-direction:column; justify-content:space-between; border:1px solid #64748b; border-radius:4px; padding:6px 10px;">
+      <div class="opinion-grid">
+        <div class="opinion-cell" style="display:flex; flex-direction:column; justify-content:space-between;">
           <div>
-            <div style="font-weight:bold; margin-bottom:2px;">ความเห็นหัวหน้ากลุ่มสาระฯ / ฝ่ายวิชาการ</div>
+            <div class="b" style="margin-bottom:2px;">ความเห็นหัวหน้ากลุ่มสาระฯ / ฝ่ายวิชาการ</div>
             <div>${chkBox(isHeadChecked)} เห็นควรอนุญาตให้ใช้จัดการเรียนรู้</div>
-            <div style="margin:2px 0 6px 0;">
-              <strong>ความเห็น:</strong> ${reviewNoteText}
-            </div>
+            <div style="margin:3px 0 8px;"><b>ความเห็น:</b> ${reviewNoteText}</div>
           </div>
-          <div style="text-align:center; margin-top:4px;">
-            <div>ลงชื่อ ...............................................</div>
-            <div>(${esc(plan.reviewer_name)})</div>
-            <div>ผู้ตรวจประจำวิชา / ฝ่ายวิชาการ</div>
+          <div class="sig-box" style="margin-top:6px;">
+            <p>ลงชื่อ <span class="sig-dots"></span></p>
+            <p>(${esc(plan.reviewer_name)})</p>
+            <p>ผู้ตรวจประจำวิชา / ฝ่ายวิชาการ</p>
           </div>
         </div>
 
-        <div style="display:flex; flex-direction:column; justify-content:space-between; border:1px solid #64748b; border-radius:4px; padding:6px 10px;">
+        <div class="opinion-cell" style="display:flex; flex-direction:column; justify-content:space-between;">
           <div>
-            <div style="font-weight:bold; margin-bottom:2px;">คำสั่ง / การพิจารณาของผู้อำนวยการ</div>
+            <div class="b" style="margin-bottom:2px;">คำสั่ง / การพิจารณาของผู้อำนวยการ</div>
             <div>${chkBox(isApproved)} อนุญาต / อนุมัติให้ใช้จัดการเรียนรู้</div>
-            <div style="margin:2px 0 6px 0;">${chkBox(plan.status === 'Revise')} ปรับปรุงแก้ไข</div>
+            <div style="margin:3px 0 8px;">${chkBox(plan.status === 'Revise')} ปรับปรุงแก้ไข</div>
           </div>
-          <div style="text-align:center; margin-top:4px;">
-            <div>ลงชื่อ ...............................................</div>
-            <div>(${esc(directorName) || '...............................................'})</div>
-            <div>ผู้อำนวยการโรงเรียนบ้านห้วยตาด</div>
+          <div class="sig-box" style="margin-top:6px;">
+            <p>ลงชื่อ <span class="sig-dots"></span></p>
+            <p>(${esc(directorName) || '<span class="sig-dots"></span>'})</p>
+            <p>ผู้อำนวยการโรงเรียนบ้านห้วยตาด</p>
           </div>
         </div>
       </div>
-    </article>
+    </div>
   `;
 
-  const printArea = document.getElementById('printable-area');
-  printArea.innerHTML = printHtml;
-  triggerMemoPrint(printArea);
+  openTeachingPreview(sheetHtml, `บันทึกข้อความ_${plan.subject_code}_${plan.unit_title}`, 'teaching_plan_memo');
 }
 
 /**
@@ -3591,7 +3557,7 @@ function renderReflectionPrintHtml(rf) {
   const lessonNameTxt = lm ? ((lm[2] || '').replace(/^แผน(?:การจัดการเรียนรู้)?ที่\s*\d+[\s:：\-]*/, '').trim() || '-') : (rawLesson || '-');
 
   return `
-    <article class="print-document" style="font-family:'TH Sarabun New','THSarabunNew','TH SarabunPSK','Sarabun',sans-serif; color:#000; font-size:16pt; font-weight:normal; line-height:1.25;">
+    <div class="sheet memo">
       <div style="text-align:center; margin-bottom:4px;">
         <img class="print-doc-logo" src="${logoUrl}" alt="ตราโรงเรียนบ้านห้วยตาด" style="height:1.6cm; width:auto; display:inline-block; margin-bottom:2px;" onerror="this.style.display='none'">
         <div style="font-size:18pt; font-weight:bold; line-height:1.15;">
@@ -3698,7 +3664,7 @@ function renderReflectionPrintHtml(rf) {
           </div>
         </div>
       </div>
-    </article>
+    </div>
   `;
 }
 
@@ -3716,9 +3682,8 @@ function printReflectionSheet(reflectionId) {
     return;
   }
 
-  const printArea = document.getElementById('printable-area');
-  printArea.innerHTML = renderReflectionPrintHtml(rf);
-  triggerMemoPrint(printArea);
+  const title = `บันทึกหลังการสอน_${rf.subject_code}_${rf.lesson_title || rf.unit_title}`;
+  openTeachingPreview(renderReflectionPrintHtml(rf), title, 'teaching_reflection');
 }
 
 function buildReflectionPrintPayload(ref, planId, unitTitle) {
@@ -3756,9 +3721,8 @@ function buildReflectionPrintPayload(ref, planId, unitTitle) {
  */
 function printReflectionDirect(ref, planId, unitTitle) {
   const rf = buildReflectionPrintPayload(ref, planId, unitTitle);
-  const printArea = document.getElementById('printable-area');
-  printArea.innerHTML = renderReflectionPrintHtml(rf);
-  triggerMemoPrint(printArea);
+  const title = `บันทึกหลังการสอน_${rf.subject_code}_${rf.lesson_title || rf.unit_title}`;
+  openTeachingPreview(renderReflectionPrintHtml(rf), title, 'teaching_reflection');
 }
 
 /**
@@ -3778,15 +3742,9 @@ function printAllPlanReflections() {
     return String(a.lesson_title || '').localeCompare(String(b.lesson_title || ''), 'th');
   });
 
-  const combinedHtml = ordered.map((ref, idx) => {
-    const rf = buildReflectionPrintPayload(ref, modalData.planId, modalData.unitTitle);
-    const pageHtml = renderReflectionPrintHtml(rf);
-    return idx < ordered.length - 1
-      ? `<div style="break-after:page; page-break-after:always;">${pageHtml}</div>`
-      : pageHtml;
-  }).join('');
+  const combinedHtml = ordered.map(ref =>
+    renderReflectionPrintHtml(buildReflectionPrintPayload(ref, modalData.planId, modalData.unitTitle))
+  ).join('');
 
-  const printArea = document.getElementById('printable-area');
-  printArea.innerHTML = combinedHtml;
-  triggerMemoPrint(printArea);
+  openTeachingPreview(combinedHtml, `บันทึกหลังการสอน_${modalData.unitTitle}`, 'teaching_reflection_all');
 }
