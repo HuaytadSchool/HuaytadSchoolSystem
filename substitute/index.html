@@ -2499,6 +2499,100 @@
       gap: 8px;
       flex-wrap: wrap;
     }
+
+    /* Master Schedule Batch Edit UI */
+    .master-batch-hint {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .grid-cell.draft-modified {
+      border: 2px dashed #f59e0b !important;
+      background: #fffbeb !important;
+      position: relative;
+    }
+    .grid-cell.draft-modified::after {
+      content: 'รอการบันทึก';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #f59e0b;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+    .grid-cell.draft-deleted {
+      border: 2px dashed #ef4444 !important;
+      background: #fef2f2 !important;
+      position: relative;
+    }
+    .grid-cell.draft-deleted::after {
+      content: 'ลบ (ยังไม่บันทึก)';
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+    .master-save-bar {
+      position: sticky;
+      bottom: 16px;
+      z-index: 95;
+      margin-top: 18px;
+      padding: 14px 18px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 2px solid #f59e0b;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .master-save-bar.show {
+      display: flex;
+    }
+    .master-save-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .master-save-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #f59e0b;
+      flex: none;
+    }
+    .master-save-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    @media (max-width: 768px) {
+      .master-save-bar {
+        bottom: 74px;
+      }
+    }
   </style>
 </head>
 
@@ -3345,10 +3439,10 @@
             ตารางสอน (Master Schedule)
           </div>
           <div class="filter-bar">
-            <select class="form-control" id="schedFilterTeacher" onchange="loadMasterGrid()">
+            <select class="form-control" id="schedFilterTeacher" onchange="onSchedTeacherChange()">
               <option value="">-- เลือกครูผู้สอน --</option>
             </select>
-            <button class="btn btn-secondary btn-sm" onclick="loadMasterGrid()">
+            <button class="btn btn-secondary btn-sm" onclick="refreshMasterGrid()">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="1 4 1 10 7 10" />
@@ -3374,9 +3468,35 @@
           <div>กรุณาเลือกรายชื่อครูเพื่อดูตารางสอนครับ</div>
         </div>
 
+        <div class="master-batch-hint" id="masterBatchHint" style="display:none;">
+          <span>คลิกแต่ละช่องเพื่อ <strong>เพิ่ม / แก้ไข / ลบ</strong> ได้หลายวิชาต่อเนื่องทันที แล้วกดปุ่ม <strong>"บันทึกตารางสอนทั้งหมด"</strong> ด้านล่างในครั้งเดียว</span>
+          <span id="masterTotalPeriodsBadge" style="font-weight:700; color:var(--primary);"></span>
+        </div>
+
         <div class="schedule-grid-wrap" id="masterGridWrap" style="display:none;">
           <div class="schedule-grid" id="scheduleGrid">
             <!-- Grid will be injected via JS -->
+          </div>
+        </div>
+
+        <div class="master-save-bar" id="masterSaveBar">
+          <div class="master-save-meta">
+            <span class="master-save-dot"></span>
+            <div>
+              <div style="font-weight:700; font-size:0.95rem; color:#0f172a;" id="masterSaveTitle">มีการแก้ไขที่ยังไม่บันทึก</div>
+              <div style="font-size:0.8rem; color:#64748b;" id="masterSaveDesc">กดบันทึกเพื่ออัปเดตตารางสอนทั้งหมดของครูท่านนี้ลงฐานข้อมูลในครั้งเดียว</div>
+            </div>
+          </div>
+          <div class="master-save-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="masterDiscardBtn" onclick="discardMasterChanges()">ยกเลิกการเปลี่ยนแปลง</button>
+            <button type="button" class="btn btn-primary" id="masterSaveAllBtn" onclick="saveAllMasterSchedule()">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+                <polyline points="17 21 17 13 7 13 7 21" />
+                <polyline points="7 3 7 8 15 8" />
+              </svg>
+              บันทึกตารางสอนทั้งหมด
+            </button>
           </div>
         </div>
       </div>
@@ -3619,7 +3739,7 @@
         <button class="btn btn-danger" id="mDeleteBtn" style="display:none; margin-right:auto;"
           onclick="deleteSchedFromModal()">ลบวิชา</button>
         <button class="btn btn-secondary" onclick="closeSchedModal()">ยกเลิก</button>
-        <button class="btn btn-primary" onclick="saveSchedFromModal()">บันทึก</button>
+        <button class="btn btn-primary" onclick="saveSchedFromModal()">ปรับลงตาราง</button>
       </div>
     </div>
   </div>
@@ -3879,7 +3999,21 @@
       backdrop.classList.toggle('show', willOpen);
     }
 
-    function switchTab(tabId) {
+    function switchTab(tabId, forceDiscardMaster) {
+      var schedulesTabEl = document.getElementById('tab-schedules');
+      var isLeavingSchedules = schedulesTabEl && schedulesTabEl.classList.contains('active') && tabId !== 'schedules';
+      if (isLeavingSchedules && masterDirty && !forceDiscardMaster) {
+        showConfirm(
+          'มีการแก้ไขตารางสอนที่ยังไม่บันทึก',
+          'คุณแก้ไขตารางสอนของครูท่านนี้ไว้แต่ยังไม่ได้กด <strong>"บันทึกตารางสอนทั้งหมด"</strong> ต้องการละทิ้งการเปลี่ยนแปลงและออกจากหน้านี้หรือไม่?',
+          function () {
+            discardMasterChanges(true);
+            switchTab(tabId, true);
+          }
+        );
+        return;
+      }
+
       document.querySelectorAll('.tab-content').forEach(function (el) { el.classList.remove('active'); });
       document.querySelectorAll('.tab-btn').forEach(function (el) { el.classList.remove('active'); });
       document.querySelectorAll('.mobile-nav-btn').forEach(function (el) { el.classList.remove('active'); });
@@ -5232,6 +5366,10 @@
        TAB 4: SCHEDULES (GRID)
     ═══════════════════════════════════════════════ */
     var allMasterData = [];
+    var currentMasterTeacherId = '';
+    var masterSavedMap = {};   // key "day|period" -> { teacherId, dayOfWeek, period, subject, classLevel }
+    var masterDraftMap = {};   // key "day|period" -> { teacherId, dayOfWeek, period, subject, classLevel }
+    var masterDirty = false;
     const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
     const PERIODS = [1, 2, 3, 4, 5, 6]; // School has 6 classes, lunch is hardcoded
 
@@ -5239,42 +5377,192 @@
       return String(v === null || v === undefined ? '' : v).trim();
     }
 
+    function schedSlotKey(day, period) {
+      return String(day) + '|' + Number(period);
+    }
+
+    function cloneSchedMap(src) {
+      var out = {};
+      Object.keys(src || {}).forEach(function (k) {
+        var it = src[k];
+        out[k] = {
+          teacherId: it.teacherId,
+          dayOfWeek: it.dayOfWeek,
+          period: Number(it.period),
+          subject: String(it.subject || ''),
+          classLevel: String(it.classLevel || '')
+        };
+      });
+      return out;
+    }
+
+    function buildTeacherSchedMap(teacherId, data) {
+      var tId = normId(teacherId);
+      var map = {};
+      (data || []).forEach(function (r) {
+        if (normId(r.teacherId) !== tId) return;
+        var p = Number(r.period);
+        if (!r.dayOfWeek || !p) return;
+        map[schedSlotKey(r.dayOfWeek, p)] = {
+          teacherId: tId,
+          dayOfWeek: r.dayOfWeek,
+          period: p,
+          subject: String(r.subject || '').trim(),
+          classLevel: String(r.classLevel || '').trim()
+        };
+      });
+      return map;
+    }
+
+    function computeMasterDiff() {
+      var changedSlots = 0;
+      var added = 0;
+      var edited = 0;
+      var removed = 0;
+      var allKeys = new Set(Object.keys(masterSavedMap).concat(Object.keys(masterDraftMap)));
+      allKeys.forEach(function (k) {
+        var orig = masterSavedMap[k];
+        var draft = masterDraftMap[k];
+        if (!orig && draft) {
+          changedSlots++;
+          added++;
+        } else if (orig && !draft) {
+          changedSlots++;
+          removed++;
+        } else if (orig && draft && (orig.subject !== draft.subject || orig.classLevel !== draft.classLevel)) {
+          changedSlots++;
+          edited++;
+        }
+      });
+      return { changedSlots: changedSlots, added: added, edited: edited, removed: removed };
+    }
+
+    function updateMasterSaveBar() {
+      var diff = computeMasterDiff();
+      masterDirty = diff.changedSlots > 0;
+      var bar = document.getElementById('masterSaveBar');
+      var titleEl = document.getElementById('masterSaveTitle');
+      var descEl = document.getElementById('masterSaveDesc');
+      var totalEl = document.getElementById('masterTotalPeriodsBadge');
+
+      if (totalEl) {
+        var totalPeriods = Object.keys(masterDraftMap).length;
+        totalEl.textContent = 'รวมทั้งหมด ' + totalPeriods + ' คาบ/สัปดาห์';
+      }
+
+      if (!bar) return;
+      if (masterDirty && currentMasterTeacherId) {
+        var parts = [];
+        if (diff.added > 0) parts.push('เพิ่ม ' + diff.added + ' คาบ');
+        if (diff.edited > 0) parts.push('แก้ไข ' + diff.edited + ' คาบ');
+        if (diff.removed > 0) parts.push('ลบ ' + diff.removed + ' คาบ');
+        if (titleEl) titleEl.textContent = 'มีการแก้ไขที่ยังไม่บันทึก (' + diff.changedSlots + ' คาบ)';
+        if (descEl) descEl.textContent = parts.join(' · ') + ' — กดบันทึกเพื่ออัปเดตลงฐานข้อมูลในครั้งเดียว';
+        bar.classList.add('show');
+      } else {
+        bar.classList.remove('show');
+      }
+    }
+
+    window.addEventListener('beforeunload', function (e) {
+      if (masterDirty) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
     const LOCKED_PERIODS = [
       { day: 'Thursday', period: 6, name: 'ลูกเสือ' },
       { day: 'Friday', period: 6, name: 'ชุมนุม' }
     ];
 
-    function loadMasterGrid() {
+    function onSchedTeacherChange() {
+      var sel = document.getElementById('schedFilterTeacher');
+      var nextTeacherId = sel ? sel.value : '';
+      if (masterDirty && normId(nextTeacherId) !== normId(currentMasterTeacherId)) {
+        showConfirm(
+          'มีการแก้ไขตารางสอนที่ยังไม่บันทึก',
+          'คุณยังไม่ได้บันทึกตารางสอนของครูคนก่อนหน้า ต้องการละทิ้งการแก้ไขแล้วเปลี่ยนครูหรือไม่?',
+          function () {
+            if (sel) sel.value = nextTeacherId;
+            masterDraftMap = cloneSchedMap(masterSavedMap);
+            masterDirty = false;
+            updateMasterSaveBar();
+            loadMasterGrid(true);
+          }
+        );
+        // Revert dropdown immediately unless user confirms
+        if (sel) sel.value = currentMasterTeacherId;
+        return;
+      }
+      loadMasterGrid(true);
+    }
+
+    function refreshMasterGrid() {
+      if (masterDirty) {
+        showConfirm(
+          'รีเฟรชข้อมูลตารางสอน?',
+          'การรีเฟรชจะล้างการแก้ไขที่ยังไม่บันทึกทั้งหมด ต้องการดำเนินการต่อหรือไม่?',
+          function () {
+            masterDirty = false;
+            loadMasterGrid(true);
+          }
+        );
+        return;
+      }
+      loadMasterGrid(true);
+    }
+
+    function loadMasterGrid(forceServerFetch) {
       var teacherId = document.getElementById('schedFilterTeacher').value;
       var gridWrap = document.getElementById('masterGridWrap');
       var emptyState = document.getElementById('masterEmpty');
       var loader = document.getElementById('masterLoader');
+      var hintEl = document.getElementById('masterBatchHint');
 
       if (!teacherId) {
+        currentMasterTeacherId = '';
+        masterSavedMap = {};
+        masterDraftMap = {};
+        masterDirty = false;
+        updateMasterSaveBar();
         gridWrap.style.display = 'none';
+        if (hintEl) hintEl.style.display = 'none';
         emptyState.style.display = 'block';
+        return;
+      }
+
+      // If already loaded and user just switched back to same teacher without dirty state, or force fetch
+      if (!forceServerFetch && allMasterData.length > 0 && normId(teacherId) === normId(currentMasterTeacherId)) {
+        renderGrid(teacherId);
         return;
       }
 
       loader.style.display = 'flex';
       gridWrap.style.display = 'none';
+      if (hintEl) hintEl.style.display = 'none';
       emptyState.style.display = 'none';
 
       google.script.run.withSuccessHandler(function (res) {
         loader.style.display = 'none';
         allMasterData = res || [];
-        renderGrid(teacherId, allMasterData);
+        currentMasterTeacherId = normId(teacherId);
+        masterSavedMap = buildTeacherSchedMap(currentMasterTeacherId, allMasterData);
+        masterDraftMap = cloneSchedMap(masterSavedMap);
+        renderGrid(currentMasterTeacherId);
       }).withFailureHandler(function (err) {
         loader.style.display = 'none';
         showToast('โหลดตารางสอนไม่สำเร็จ: ' + err.message, 'error');
       }).getMasterScheduleData();
     }
 
-    function renderGrid(teacherId, data) {
+    function renderGrid(teacherId) {
       var gridWrap = document.getElementById('masterGridWrap');
       var grid = document.getElementById('scheduleGrid');
+      var hintEl = document.getElementById('masterBatchHint');
       grid.innerHTML = '';
       gridWrap.style.display = 'block';
+      if (hintEl) hintEl.style.display = 'flex';
 
       // Header row: [empty] [คาบ1] [คาบ2] [คาบ3] [พักเที่ยง] [คาบ4] [คาบ5] [คาบ6] = 8 columns
       var headerHTML = '<div class="grid-header"><div class="grid-cell" style="background:var(--surface);"></div>';
@@ -5287,9 +5575,6 @@
       headerHTML += '</div>';
       grid.insertAdjacentHTML('beforeend', headerHTML);
 
-      var tId = normId(teacherId);
-      var teacherData = data.filter(function (r) { return normId(r.teacherId) === tId; });
-
       DAYS.forEach(function (day) {
         var rowHTML = '<div class="grid-day"><div class="grid-day-label">' + thaiDay(day) + '</div>';
 
@@ -5301,7 +5586,6 @@
 
           // Skip periods already consumed by a previous merge
           if (rendered[p]) {
-            // Still need to add the lunch column after period 3 even if skipped
             if (p === 3) {
               rowHTML +=
                 '<div class="grid-cell" style="background:#f1f5f9; cursor:not-allowed; border-left:3px solid #cbd5e1; align-items:center;" title="พักเที่ยง">' +
@@ -5319,23 +5603,30 @@
               '<div class="grid-subj" style="color:#64748b;">' + locked.name + '</div>' +
               '</div>';
           } else {
-            var cellData = teacherData.find(function (r) { return r.dayOfWeek === day && Number(r.period) === p; });
+            var slotKey = schedSlotKey(day, p);
+            var cellData = masterDraftMap[slotKey];
+            var origData = masterSavedMap[slotKey];
 
             if (cellData) {
               // Calculate merge span (only within the same half: 1-3 or 4-6)
               let span = 1;
+              let spanModified = (!origData || origData.subject !== cellData.subject || origData.classLevel !== cellData.classLevel);
               let j = i + 1;
               while (j < PERIODS.length) {
                 let nextP = PERIODS[j];
-                // Do not span across lunch break
                 if (p <= 3 && nextP >= 4) break;
 
                 let nextLocked = LOCKED_PERIODS.find(function (l) { return l.day === day && l.period === nextP; });
                 if (nextLocked) break;
 
-                let nextCell = teacherData.find(function (r) { return r.dayOfWeek === day && Number(r.period) === nextP; });
+                let nextKey = schedSlotKey(day, nextP);
+                let nextCell = masterDraftMap[nextKey];
+                let nextOrig = masterSavedMap[nextKey];
                 if (nextCell && nextCell.subject === cellData.subject && nextCell.classLevel === cellData.classLevel) {
-                  rendered[nextP] = true; // Mark as consumed
+                  rendered[nextP] = true;
+                  if (!nextOrig || nextOrig.subject !== nextCell.subject || nextOrig.classLevel !== nextCell.classLevel) {
+                    spanModified = true;
+                  }
                   span++;
                   j++;
                 } else {
@@ -5344,13 +5635,14 @@
               }
 
               rowHTML +=
-                '<div class="grid-cell filled' + (span > 1 ? ' merged' : '') + '" style="grid-column: span ' + span + ';" onclick="openSchedModal(\'' + teacherId + '\', \'' + day + '\', ' + p + ', \'' + escapeHtml(cellData.subject) + '\', \'' + escapeHtml(cellData.classLevel) + '\', ' + span + ')">' +
-                '<div class="grid-subj">' + cellData.subject + '</div>' +
-                '<div class="grid-class">' + cellData.classLevel + '</div>' +
+                '<div class="grid-cell filled' + (span > 1 ? ' merged' : '') + (spanModified ? ' draft-modified' : '') + '" style="grid-column: span ' + span + ';" onclick="openSchedModal(\'' + teacherId + '\', \'' + day + '\', ' + p + ', \'' + escapeHtml(cellData.subject) + '\', \'' + escapeHtml(cellData.classLevel) + '\', ' + span + ')">' +
+                '<div class="grid-subj">' + escapeSafeHtml(cellData.subject) + '</div>' +
+                '<div class="grid-class">' + escapeSafeHtml(cellData.classLevel) + '</div>' +
                 '</div>';
             } else {
+              var wasDeleted = !!origData;
               rowHTML +=
-                '<div class="grid-cell empty" title="เพิ่มวิชาสอน" onclick="openSchedModal(\'' + teacherId + '\', \'' + day + '\', ' + p + ', \'\', \'\', 1)">' +
+                '<div class="grid-cell empty' + (wasDeleted ? ' draft-deleted' : '') + '" title="เพิ่มวิชาสอน" onclick="openSchedModal(\'' + teacherId + '\', \'' + day + '\', ' + p + ', \'\', \'\', 1)">' +
                 '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>' +
                 '</div>';
             }
@@ -5367,6 +5659,73 @@
         rowHTML += '</div>';
         grid.insertAdjacentHTML('beforeend', rowHTML);
       });
+
+      updateMasterSaveBar();
+    }
+
+    function discardMasterChanges(silent) {
+      masterDraftMap = cloneSchedMap(masterSavedMap);
+      masterDirty = false;
+      if (currentMasterTeacherId) {
+        renderGrid(currentMasterTeacherId);
+      } else {
+        updateMasterSaveBar();
+      }
+      if (!silent) {
+        showToast('ยกเลิกการเปลี่ยนแปลงทั้งหมดแล้ว', 'info');
+      }
+    }
+
+    function saveAllMasterSchedule() {
+      if (!currentMasterTeacherId) {
+        showToast('กรุณาเลือกครูผู้สอนก่อน', 'warning');
+        return;
+      }
+
+      var saveBtn = document.getElementById('masterSaveAllBtn');
+      var discardBtn = document.getElementById('masterDiscardBtn');
+      var origBtnHtml = saveBtn ? saveBtn.innerHTML : '';
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<div class="spinner" style="width:16px;height:16px;border-width:2px;display:inline-block;"></div> กำลังบันทึกทั้งหมด...';
+      }
+      if (discardBtn) discardBtn.disabled = true;
+
+      var entries = Object.keys(masterDraftMap).map(function (k) {
+        var it = masterDraftMap[k];
+        return {
+          teacherId: currentMasterTeacherId,
+          dayOfWeek: it.dayOfWeek,
+          period: Number(it.period),
+          subject: it.subject,
+          classLevel: it.classLevel
+        };
+      });
+
+      google.script.run.withSuccessHandler(function (res) {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+        if (discardBtn) discardBtn.disabled = false;
+
+        if (res && res.success) {
+          // Update local cache & snapshot without needing another server roundtrip
+          var savedEntries = (res.entries && Array.isArray(res.entries)) ? res.entries : entries;
+          allMasterData = allMasterData.filter(function (r) {
+            return normId(r.teacherId) !== normId(currentMasterTeacherId);
+          }).concat(savedEntries);
+
+          masterSavedMap = buildTeacherSchedMap(currentMasterTeacherId, allMasterData);
+          masterDraftMap = cloneSchedMap(masterSavedMap);
+          masterDirty = false;
+          renderGrid(currentMasterTeacherId);
+          showToast(res.message || 'บันทึกตารางสอนทั้งหมดเรียบร้อยแล้ว', 'success');
+        } else {
+          showToast(res ? res.message : 'บันทึกตารางสอนไม่สำเร็จ', 'error');
+        }
+      }).withFailureHandler(function (err) {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.innerHTML = origBtnHtml; }
+        if (discardBtn) discardBtn.disabled = false;
+        showToast('บันทึกตารางสอนไม่สำเร็จ: ' + err.message, 'error');
+      }).replaceTeacherSchedule(currentMasterTeacherId, entries);
     }
 
     /* ═══════════════════════════════════════════════
@@ -5623,7 +5982,7 @@
     }
 
     function saveSchedFromModal() {
-      var teacherId = document.getElementById('schedFilterTeacher').value;
+      var teacherId = currentMasterTeacherId || document.getElementById('schedFilterTeacher').value;
       var tId = normId(teacherId);
       var day = document.getElementById('mDay').value;
       var period = Number(document.getElementById('mPeriod').value);
@@ -5636,17 +5995,21 @@
       var duration = Number(document.getElementById('mDuration').value);
       var oldSpan = Number(document.getElementById('mOldSpan').value);
 
+      if (!tId) {
+        showToast('กรุณาเลือกครูผู้สอนก่อน', 'warning');
+        return;
+      }
       if (!subject) {
         showToast('กรุณาเลือกหรือระบุชื่อวิชา', 'warning');
         return;
       }
 
-      // Local conflict check
+      // Local conflict check against masterDraftMap (instant!)
       if (period <= 3 && period + duration - 1 >= 4) {
         showToast('ไม่สามารถจัดตารางสอนคร่อมเวลาพักเที่ยงได้', 'error');
         return;
       }
-      
+
       for (let i = 0; i < duration; i++) {
         let checkPeriod = period + i;
         if (checkPeriod > 6) {
@@ -5661,96 +6024,50 @@
         // If edit mode, ignore conflicts with its own old periods
         let isOwnOldPeriod = (mode === 'edit' && checkPeriod >= period && checkPeriod < period + oldSpan);
         if (!isOwnOldPeriod) {
-          let occupied = allMasterData.find(function (r) { return normId(r.teacherId) === tId && r.dayOfWeek === day && Number(r.period) === checkPeriod; });
+          let occupied = masterDraftMap[schedSlotKey(day, checkPeriod)];
           if (occupied) {
-            showToast('ข้อขัดข้อง: คาบ ' + checkPeriod + ' มีการสอนอยู่แล้ว', 'error');
+            showToast('ข้อขัดข้อง: คาบ ' + checkPeriod + ' มีการสอนอยู่แล้ว (' + occupied.subject + ')', 'error');
             return;
           }
         }
       }
 
-      closeSchedModal();
-      document.getElementById('masterLoader').style.display = 'flex';
-      document.getElementById('masterGridWrap').style.display = 'none';
+      // Remove old periods first if editing
+      if (mode === 'edit') {
+        for (let i = 0; i < oldSpan; i++) {
+          delete masterDraftMap[schedSlotKey(day, period + i)];
+        }
+      }
 
-      var newRequests = [];
+      // Apply new periods into local draft immediately
       for (let i = 0; i < duration; i++) {
-        newRequests.push({
-          teacherId: teacherId, dayOfWeek: day, period: period + i, subject: subject, classLevel: classLevel
-        });
+        let pNum = period + i;
+        masterDraftMap[schedSlotKey(day, pNum)] = {
+          teacherId: tId,
+          dayOfWeek: day,
+          period: pNum,
+          subject: subject,
+          classLevel: classLevel
+        };
       }
 
-      if (mode === 'add') {
-        google.script.run.withSuccessHandler(function (res) {
-          if (res && res.success) {
-            showToast(res.message, 'success');
-            loadMasterGrid();
-          } else {
-            showToast(res ? res.message : 'เพิ่มข้อมูลไม่สำเร็จ', 'error');
-            loadMasterGrid();
-          }
-        }).withFailureHandler(function (err) {
-          showToast('ไม่สำเร็จ: ' + err.message, 'error');
-          loadMasterGrid();
-        }).addMultipleScheduleData(newRequests);
-      } else {
-        var oldPeriods = [];
-        for (let i = 0; i < oldSpan; i++) { oldPeriods.push(period + i); }
-
-        // First delete old entries, then add new entries
-        google.script.run.withSuccessHandler(function (res) {
-          if (res && res.success) {
-            google.script.run.withSuccessHandler(function (res2) {
-              if (res2 && res2.success) {
-                showToast("อัปเดตข้อมูลสำเร็จ", 'success');
-                loadMasterGrid();
-              } else {
-                showToast(res2 ? res2.message : 'อัปเดตข้อมูลไม่สำเร็จ', 'error');
-                loadMasterGrid();
-              }
-            }).addMultipleScheduleData(newRequests);
-          } else {
-            showToast('ลบข้อมูลคาบเดิมไม่สำเร็จ', 'error');
-            loadMasterGrid();
-          }
-        }).withFailureHandler(function (err) {
-          showToast('ไม่สำเร็จ: ' + err.message, 'error');
-          loadMasterGrid();
-        }).deleteScheduleEntries(teacherId, day, oldPeriods);
-      }
+      closeSchedModal();
+      renderGrid(tId);
     }
 
     function deleteSchedFromModal() {
-      var teacherId = document.getElementById('schedFilterTeacher').value;
+      var teacherId = currentMasterTeacherId || document.getElementById('schedFilterTeacher').value;
+      var tId = normId(teacherId);
       var day = document.getElementById('mDay').value;
       var period = Number(document.getElementById('mPeriod').value);
       var oldSpan = Number(document.getElementById('mOldSpan').value);
 
-      var oldPeriods = [];
-      for (let i = 0; i < oldSpan; i++) { oldPeriods.push(period + i); }
+      for (let i = 0; i < oldSpan; i++) {
+        delete masterDraftMap[schedSlotKey(day, period + i)];
+      }
 
       closeSchedModal();
-      showConfirm(
-        'ลบวิชาสอน?',
-        'คุณแน่ใจหรือไม่ว่าต้องการลบวิชาสอนนี้' + (oldSpan > 1 ? ' (รวม ' + oldSpan + ' คาบ)' : '') + '?',
-        function () {
-          document.getElementById('masterLoader').style.display = 'flex';
-          document.getElementById('masterGridWrap').style.display = 'none';
-
-          google.script.run.withSuccessHandler(function (res) {
-            if (res && res.success) {
-              showToast(res.message, 'success');
-              loadMasterGrid();
-            } else {
-              showToast(res ? res.message : 'ลบไม่สำเร็จ', 'error');
-              loadMasterGrid();
-            }
-          }).withFailureHandler(function (err) {
-            showToast('ลบไม่สำเร็จ: ' + err.message, 'error');
-            loadMasterGrid();
-          }).deleteScheduleEntries(teacherId, day, oldPeriods);
-        }
-      );
+      renderGrid(tId);
     }
 
     /* ═══════════════════════════════════════════════
