@@ -209,6 +209,9 @@ function renderHr() {
       const from = normDate(r.start_date), to = normDate(r.end_date);
       const range = from === to ? fmtThai(from) : `${fmtShort(from)} - ${fmtThai(to)}`;
       const submittedAt = r.created_at ? _hrFmtTime(r.created_at) : '';
+      const quotaAlert = (typeof renderApproverQuotaAlert === 'function')
+        ? renderApproverQuotaAlert(r, s.records, true)
+        : '';
       return `
         <div style="background:#f8fafc;border-radius:12px;padding:12px;margin-bottom:10px">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
@@ -220,8 +223,9 @@ function renderHr() {
             <span style="font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:999px;background:${r.color_code}22;color:${r.color_code};white-space:nowrap">${esc(r.type_name)}</span>
           </div>
           <div style="font-size:11.5px;color:#475569;margin-bottom:2px">${range} (${r.total_days} วัน)</div>
-          ${submittedAt ? `<div style="font-size:10.5px;color:#94a3b8;margin-bottom:${r.attachment_url ? '4' : '10'}px">${submittedAt}</div>` : ''}
-          ${r.attachment_url ? `<div style="margin-bottom:10px"><a href="${esc(r.attachment_url)}" target="_blank" style="color:#fff;background:#f97316;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">${svg('paperclip', 11)} เอกสารแนบ</a></div>` : ''}
+          ${submittedAt ? `<div style="font-size:10.5px;color:#94a3b8;margin-bottom:8px">${submittedAt}</div>` : ''}
+          ${r.attachment_url ? `<div style="margin-bottom:8px"><a href="${esc(r.attachment_url)}" target="_blank" style="color:#fff;background:#f97316;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">${svg('paperclip', 11)} เอกสารแนบ</a></div>` : ''}
+          ${quotaAlert}
           <div style="display:flex;gap:8px">
             <div onclick="decideRequest('${esc(r.id)}','approve')" class="dc-hover" style="cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid #16a34a;color:#16a34a;padding:7px;border-radius:8px;font-size:12px;font-weight:700">
               ${svg('check', 13)} อนุมัติ
@@ -308,13 +312,17 @@ function renderHr() {
       const range = (from === to ? fmtThai(from) : `${fmtShort(from)} - ${fmtThai(to)}`) + (r.half_day ? ` (${halfDayLabel(r.half_day)})` : '');
       const submittedAt = r.created_at ? _hrFmtTime(r.created_at) : '';
       const attach = r.attachment_url ? `<a href="${esc(r.attachment_url)}" target="_blank" style="color:#fff;background:#f97316;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;text-decoration:none;display:inline-flex;align-items:center;gap:4px">${svg('paperclip', 11)} เอกสารแนบ</a>` : '';
+      const metaText = [r.position || 'ครู', r.department].filter(Boolean).join(' · ');
+      const quotaAlert = (typeof renderApproverQuotaAlert === 'function')
+        ? renderApproverQuotaAlert(r, s.records, false)
+        : '';
       return `
         <div style="background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(15,23,42,.06)">
           <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
             <div style="width:44px;height:44px;border-radius:50%;background:${avatarColor(r.teacher_id)};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;flex:none">${initials(r.teacher_name)}</div>
             <div style="flex:1;min-width:0">
               <div style="font-size:13.5px;font-weight:700">${esc(r.teacher_name)}</div>
-              <div style="font-size:11.5px;color:#64748b">${esc(r.position || 'ครู')} · ${esc(r.department || '')}</div>
+              <div style="font-size:11.5px;color:#64748b">${esc(metaText)}</div>
             </div>
             <span style="font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:${r.color_code}22;color:${r.color_code};white-space:nowrap">${esc(r.type_name)}</span>
           </div>
@@ -326,13 +334,14 @@ function renderHr() {
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:2px;flex:none">${ICONS.list}</svg>
             ${esc(r.reason)}
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
             <div style="font-size:10.5px;color:#94a3b8;display:flex;align-items:center;gap:3px">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CLOCK_PATH}</svg>
               ${submittedAt}
             </div>
             ${attach}
           </div>
+          ${quotaAlert}
           <textarea id="remark-${esc(r.id)}" placeholder="ความเห็น (ไม่บังคับ)" style="width:100%;min-height:40px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;resize:vertical;margin-bottom:10px;box-sizing:border-box"></textarea>
           <div style="display:flex;gap:8px">
             <div onclick="decideRequest('${esc(r.id)}','approve')" class="dc-hover" style="cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid #16a34a;color:#16a34a;padding:10px;border-radius:10px;font-size:13px;font-weight:700">

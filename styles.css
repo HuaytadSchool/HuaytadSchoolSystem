@@ -111,6 +111,18 @@ input, textarea, select { font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarab
    removed and its backdrop lingered as a dim frozen overlay. */
 .swal2-popup.swal2-show { animation: swalPop .28s cubic-bezier(.34,1.56,.64,1); }
 @keyframes swalPop { from { opacity: 0; transform: scale(.9) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.dc-confirm-popup {
+  padding: 0 !important;
+  border-radius: 22px !important;
+  overflow: hidden !important;
+  background: #ffffff !important;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24) !important;
+  font-family: 'TH Sarabun New', 'TH SarabunPSK', 'Sarabun', system-ui, sans-serif !important;
+}
+.dc-confirm-popup .swal2-html-container { margin: 0 !important; padding: 0 !important; overflow: visible !important; }
+.dc-cfm-btn { transition: transform .12s ease, filter .12s ease, background .15s ease; }
+.dc-cfm-btn:hover { filter: brightness(1.04); transform: translateY(-1px); }
+.dc-cfm-btn:active { transform: scale(.97); }
 
 /* Hide number input spinners */
 input[type="number"]::-webkit-inner-spin-button,

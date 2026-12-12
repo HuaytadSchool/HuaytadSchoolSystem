@@ -334,7 +334,7 @@ function renderAdmin() {
 
   // ---- TAB 2: ตั้งค่าระบบ & เอกสาร ----
   const steps = (s.settings && s.settings.approval_steps) ? s.settings.approval_steps : 2;
-  let modCfg = { leave: 'active', teaching: 'active', substitute: 'active', note: '' };
+  let modCfg = { leave: 'active', teaching: 'active', substitute: 'active', projects: 'active', note: '' };
   if (s.settings && s.settings.module_statuses) {
     try {
       modCfg = typeof s.settings.module_statuses === 'string'
@@ -343,6 +343,34 @@ function renderAdmin() {
     } catch (e) {}
   }
   const modOpt = (cur, v, lbl) => `<option value="${v}" ${(cur || 'active') === v ? 'selected' : ''}>${lbl}</option>`;
+
+  // Parse selected substitute schedule coordinator IDs
+  let subCoordIds = [];
+  if (s.settings && s.settings.sub_coordinator_ids) {
+    const raw = s.settings.sub_coordinator_ids;
+    if (Array.isArray(raw)) subCoordIds = raw.map(x => String(x));
+    else {
+      const str = String(raw).trim();
+      if (str.startsWith('[')) { try { subCoordIds = JSON.parse(str).map(x => String(x)); } catch (e) {} }
+      else if (str) subCoordIds = str.split(',').map(x => x.trim()).filter(Boolean);
+    }
+  }
+  const subCoordRows = (s.teachers || []).map(t => {
+    const tid = String(t.id);
+    const checked = subCoordIds.includes(tid);
+    const hasLine = !!(t.line_user_id || t.lineUserId);
+    const fullName = `${t.prefix || ''}${t.name} ${t.surname || ''}`.trim();
+    const meta = [t.position || 'ครู', t.department].filter(Boolean).join(' · ');
+    return `
+      <label style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1.5px solid ${checked ? '#0f766e' : '#e2e8f0'};border-radius:11px;background:${checked ? '#f0fdfa' : '#fff'};cursor:${hasLine ? 'pointer' : 'not-allowed'};opacity:${hasLine ? '1' : '.6'}">
+        <input type="checkbox" name="sub_coord_id" value="${esc(tid)}" ${checked ? 'checked' : ''} ${hasLine ? '' : 'disabled'} style="accent-color:#0f766e;width:16px;height:16px;flex:none"/>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:700;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(fullName)}</div>
+          <div style="font-size:11px;color:#64748b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(meta)}</div>
+        </div>
+        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;flex:none;background:${hasLine ? '#dcfce7' : '#f1f5f9'};color:${hasLine ? '#15803d' : '#94a3b8'}">${hasLine ? 'มี LINE ID' : 'ไม่มี LINE'}</span>
+      </label>`;
+  }).join('');
 
   const tab2 = `
     <div class="adm-card" style="margin-bottom:16px">
@@ -384,6 +412,17 @@ function renderAdmin() {
             ${modOpt(modCfg.substitute, 'active', 'เปิดใช้งาน')}
             ${modOpt(modCfg.substitute, 'maintenance', 'ปิดปรับปรุง')}
             ${modOpt(modCfg.substitute, 'disabled', 'ปิดการใช้งาน')}
+          </select>
+        </div>
+        <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div>
+            <div style="font-size:13.5px;font-weight:700">ระบบแผนงานและโครงการ</div>
+            <div style="font-size:11.5px;color:#64748b">ฝ่ายบริหารงบประมาณ</div>
+          </div>
+          <select id="mod-projects-status" class="dc-input" style="width:auto;min-width:135px;padding:7px 10px">
+            ${modOpt(modCfg.projects, 'active', 'เปิดใช้งาน')}
+            ${modOpt(modCfg.projects, 'maintenance', 'ปิดปรับปรุง')}
+            ${modOpt(modCfg.projects, 'disabled', 'ปิดการใช้งาน')}
           </select>
         </div>
       </div>
@@ -436,6 +475,26 @@ function renderAdmin() {
             <div onclick="saveDocConfig()" class="dc-hover" style="cursor:pointer;display:inline-block;background:#2563eb;color:#fff;padding:10px 20px;border-radius:9px;font-size:13px;font-weight:700">บันทึกผู้ลงนาม</div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <div class="adm-card" style="margin-bottom:16px">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px">
+            <span style="width:28px;height:28px;border-radius:8px;background:#f0fdfa;color:#0f766e;display:inline-flex;align-items:center;justify-content:center">${svg('calendar', 15)}</span>
+            <div style="font-size:16px;font-weight:800">แจ้งเตือนผู้จัดตารางสอนแทน (ผ่าน LINE)</div>
+          </div>
+          <div style="font-size:12.5px;color:#64748b;margin-top:4px">ส่งข้อความแจ้งเตือนทาง LINE อัตโนมัติหลังผู้อำนวยการอนุมัติใบลาแล้ว โดยระบุเฉพาะ <b>ชื่อครูผู้ลา กลุ่มสาระ และช่วงวันที่ลา</b> (ไม่เปิดเผยเหตุผลหรือสถิติการลา)</div>
+        </div>
+        <span style="font-size:11.5px;font-weight:700;background:#f0fdfa;color:#0f766e;border:1px solid #99f6e4;padding:4px 10px;border-radius:999px">เลือกแล้ว ${subCoordIds.length} คน</span>
+      </div>
+      <div class="adm-grid2" style="gap:8px;margin-bottom:14px;max-height:260px;overflow-y:auto;padding-right:2px">
+        ${subCoordRows || '<div style="color:#94a3b8;font-size:13px">ไม่พบรายชื่อบุคลากร</div>'}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+        <div style="font-size:11.5px;color:#64748b">ใช้ LINE User ID จากทะเบียนบุคลากรในระบบลา (เลือกได้มากกว่า 1 คน หรือไม่เลือกเพื่อปิดการแจ้งเตือน)</div>
+        <div onclick="saveSubCoordinators()" class="dc-hover" style="cursor:pointer;background:#0f766e;color:#fff;padding:10px 20px;border-radius:9px;font-size:13px;font-weight:700;white-space:nowrap">บันทึกผู้รับแจ้งเตือนสอนแทน</div>
       </div>
     </div>
 
@@ -637,6 +696,7 @@ window.saveModuleSettings = async () => {
     leave: document.getElementById('mod-leave-status').value,
     teaching: document.getElementById('mod-teaching-status').value,
     substitute: document.getElementById('mod-substitute-status').value,
+    projects: document.getElementById('mod-projects-status').value,
     note: document.getElementById('mod-maint-note').value.trim()
   };
   showLoader(true);
@@ -646,6 +706,17 @@ window.saveModuleSettings = async () => {
     try { localStorage.setItem('ht_module_statuses', JSON.stringify(module_statuses)); } catch (e) {}
     renderAdmin();
     toast('บันทึกสถานะเปิด-ปิดระบบเรียบร้อย');
+  } catch (err) { swalError(err.message); } finally { showLoader(false); }
+};
+window.saveSubCoordinators = async () => {
+  const checked = Array.from(document.querySelectorAll('input[name="sub_coord_id"]:checked')).map(el => el.value);
+  const sub_coordinator_ids = JSON.stringify(checked);
+  showLoader(true);
+  try {
+    await api.saveSettings({ sub_coordinator_ids });
+    _adminData.settings = { ..._adminData.settings, sub_coordinator_ids };
+    renderAdmin();
+    toast(checked.length ? `บันทึกผู้รับแจ้งเตือนจัดสอนแทนแล้ว (${checked.length} คน)` : 'ปิดการแจ้งเตือนผู้จัดตารางสอนแทนแล้ว');
   } catch (err) { swalError(err.message); } finally { showLoader(false); }
 };
 window.confirmYearlyReset = async () => {

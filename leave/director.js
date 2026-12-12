@@ -27,13 +27,17 @@ function approvalCard(r) {
     : '';
   const CLOCK_PATH = '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>';
   const CAL_PATH   = '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>';
+  const metaText   = [r.position || 'ครู', r.department].filter(Boolean).join(' · ');
+  const quotaAlert = (typeof renderApproverQuotaAlert === 'function')
+    ? renderApproverQuotaAlert(r, (_dirData && _dirData.records) || [], false)
+    : '';
   return `
     <div style="background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(15,23,42,.06)">
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
         <div style="width:44px;height:44px;border-radius:50%;background:${avatarColor(r.teacher_id)};display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;flex:none">${initials(r.teacher_name)}</div>
         <div style="flex:1;min-width:0">
           <div style="font-size:13.5px;font-weight:700">${esc(r.teacher_name)}</div>
-          <div style="font-size:11.5px;color:#64748b">${esc(r.position || 'ครู')} · ${esc(r.department || '')}</div>
+          <div style="font-size:11.5px;color:#64748b">${esc(metaText)}</div>
         </div>
         <span style="font-size:10.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:${r.color_code}22;color:${r.color_code};white-space:nowrap">${esc(r.type_name)}</span>
       </div>
@@ -45,13 +49,14 @@ function approvalCard(r) {
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-top:2px;flex:none">${ICONS.list}</svg>
         ${esc(r.reason)}
       </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
         <div style="font-size:10.5px;color:#94a3b8;display:flex;align-items:center;gap:3px">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${CLOCK_PATH}</svg>
           ${submittedAt}
         </div>
         ${attach}
       </div>
+      ${quotaAlert}
       <textarea id="remark-${esc(r.id)}" placeholder="ความเห็น (ไม่บังคับ)" style="width:100%;min-height:40px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:12px;resize:vertical;margin-bottom:10px;box-sizing:border-box"></textarea>
       <div style="display:flex;gap:8px">
         <div onclick="decideRequest('${esc(r.id)}','approve')" class="dc-hover" style="cursor:pointer;flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid #16a34a;color:#16a34a;padding:10px;border-radius:10px;font-size:13px;font-weight:700">
