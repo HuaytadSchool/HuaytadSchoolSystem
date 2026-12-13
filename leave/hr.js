@@ -500,6 +500,17 @@ function renderHr() {
         </div>
       </div>
 
+      <div onclick="openAppraisalMemoModal()" class="dc-hover" style="cursor:pointer;background:linear-gradient(135deg,#0f172a 0%,#1e3a8a 100%);color:#fff;border-radius:14px;padding:13px 15px;margin-bottom:12px;display:flex;align-items:center;gap:12px;box-shadow:0 6px 18px rgba(30,58,138,.22)">
+        <div style="width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;flex:none">
+          ${typeof msvg === 'function' ? msvg('fileText', 20) : svg('list', 20)}
+        </div>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13.5px;font-weight:800;line-height:1.25">บันทึกข้อความรายงานการลา (ประเมินเงินเดือน)</div>
+          <div style="font-size:11px;opacity:.82;margin-top:2px">ออกเอกสาร 2 ฉบับ: ครูทั้งหมด + ผู้ลาเกินเกณฑ์ พร้อมช่องเซ็นรับทราบ</div>
+        </div>
+        <div style="flex:none;opacity:.9">${svg('chevronRight', 16)}</div>
+      </div>
+
       <div style="background:#fff;border-radius:16px;padding:16px;box-shadow:0 2px 10px rgba(15,23,42,.06);margin-bottom:12px">
         <div style="font-size:13px;font-weight:800;margin-bottom:12px">สรุปภาพรวม <span style="font-size:11px;color:#94a3b8;font-weight:400">(${dateLabel})</span></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -603,6 +614,7 @@ function renderHr() {
     const MENU_ITEMS = [
       { label: 'ยื่นใบลาของฉัน',   icon: 'calendar', bg: '#eff6ff', color: '#2563eb', action: 'openLeaveForm()' },
       { label: 'สร้างใบลาแทนครู', icon: 'users',    bg: '#f0fdf4', color: '#15803d', action: 'openOnBehalf()' },
+      { label: 'บันทึกข้อความประเมินเงินเดือน', icon: 'list', bg: '#eef2ff', color: '#3730a3', action: 'openAppraisalMemoModal()' },
       { label: 'Export รายงาน CSV', icon: 'download', bg: '#fffbeb', color: '#b45309', action: 'exportCsv()' },
     ];
     mainContent = `

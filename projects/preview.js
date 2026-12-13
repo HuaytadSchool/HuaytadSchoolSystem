@@ -55,6 +55,63 @@
     });
   }
 
+  function protectThaiPhrases(root) {
+    // ป้องกันการตัดคำกลางวลีสั้นๆ เช่น วงเล็บ, วันที่ไทย, ตัวเลข+หน่วย, รหัสเอกสาร, ครั้งที่/เขต, ชื่อบัญชี, ณ/ที่ + ชื่อสถานศึกษา, DOH Travel
+    const phraseRe = /(\([^()\n]{1,30}\)|\d{1,2}\s+(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม)\s+\d{4}|[\d,]+(?:\.\d+)?\s*(?:บาท|คน|วัน|ชั่วโมง|ชม\.|กม\.|กิโลเมตร|ฉบับ|ชุด|รายการ|ครั้ง|ปี|เดือน|มื้อ|แห่ง|คัน)|(?:พ\.ร\.บ\.|พ\.ศ\.|ศธ\s*[\d./]+|แบบ\s*\d+|บก\.\s*\d+|บค\.\s*[\d./-]+|ว\s*\d+)|(?:ครั้งที่|ฉบับที่|รุ่นที่|งวดที่|ภาคเรียนที่|ปีการศึกษา|หมู่ที่|เขต)\s*[\d./-]+|ในบัญชี\s+\S+(?:\s+\S+)?|(?:ณ|ที่)\s+(?:โรง[ก-ฮะ-์]{2,22}|[อจ]\.[ก-ฮะ-์]{2,18})|DOH\s+Travel)/g;
+
+    root.querySelectorAll('.sheet').forEach((sh) => {
+      const walker = document.createTreeWalker(sh, NodeFilter.SHOW_TEXT);
+      const targets = [];
+      let node;
+      while ((node = walker.nextNode())) {
+        const val = node.nodeValue;
+        if (!val || val.trim().length < 3) continue;
+        const p = node.parentElement;
+        if (!p || p.closest('.nw, th, script, style, .memo-head')) continue;
+        phraseRe.lastIndex = 0;
+        if (phraseRe.test(val)) targets.push(node);
+      }
+      targets.forEach((txtNode) => {
+        const val = txtNode.nodeValue;
+        phraseRe.lastIndex = 0;
+        let lastIdx = 0;
+        const frag = document.createDocumentFragment();
+        let m;
+        while ((m = phraseRe.exec(val)) !== null) {
+          if (m[0].length > 34) continue;
+          if (m.index > lastIdx) frag.appendChild(document.createTextNode(val.slice(lastIdx, m.index)));
+          const sp = document.createElement('span');
+          sp.className = 'nw';
+          sp.textContent = m[0];
+          frag.appendChild(sp);
+          lastIdx = m.index + m[0].length;
+        }
+        if (lastIdx === 0) return;
+        if (lastIdx < val.length) frag.appendChild(document.createTextNode(val.slice(lastIdx)));
+        txtNode.parentNode.replaceChild(frag, txtNode);
+      });
+    });
+  }
+
+  function syncMemoDotLines(root) {
+    root.querySelectorAll('.memo-line .fill').forEach((fill) => {
+      fill.querySelectorAll('.memo-dot-rule').forEach((el) => el.remove());
+      if (!fill.offsetHeight) return;
+      const cs = window.getComputedStyle ? window.getComputedStyle(fill) : null;
+      const lh = cs ? (parseFloat(cs.lineHeight) || (parseFloat(cs.fontSize) * 1.38)) : 0;
+      if (!lh) return;
+      const lines = Math.max(1, Math.round(fill.offsetHeight / lh));
+      for (let i = 0; i < lines - 1; i++) {
+        const rule = document.createElement('span');
+        rule.className = 'memo-dot-rule';
+        rule.setAttribute('contenteditable', 'false');
+        rule.setAttribute('aria-hidden', 'true');
+        rule.style.top = Math.round((i + 1) * lh - 2) + 'px';
+        fill.appendChild(rule);
+      }
+    });
+  }
+
   function applyLayout(root, st) {
     root.querySelectorAll('.sheet').forEach((sh) => {
       if (!sh.hasAttribute('data-orig-land')) {
@@ -68,11 +125,42 @@
         sh.style.setProperty('--k', String(k));
       }
     });
+    syncMemoDotLines(root);
   }
 
   function sheetOverflows(sh) {
     const ratio = sh.classList.contains('land') ? (210 / 297) : (297 / 210);
     return sh.offsetWidth > 0 && (sh.offsetHeight / sh.offsetWidth) > (ratio + 0.008);
+  }
+
+  function syncOverflowIndicators(root, badgeEl) {
+    const allSheets = Array.prototype.slice.call(root.querySelectorAll('.sheet'));
+    let shown = 0;
+    let overflowCount = 0;
+    allSheets.forEach((sh) => {
+      sh.querySelectorAll(':scope > .pv-a4-guide').forEach((el) => el.remove());
+      if (sh.classList.contains('pv-sheet-hidden')) return;
+      shown++;
+      const isOver = sheetOverflows(sh);
+      sh.classList.toggle('pv-overflow', isOver);
+      if (isOver) {
+        overflowCount++;
+        const guide = document.createElement('div');
+        guide.className = 'pv-a4-guide';
+        guide.setAttribute('contenteditable', 'false');
+        guide.setAttribute('aria-hidden', 'true');
+        guide.innerHTML = '<span>เกินขอบล่างกระดาษ A4 — กด "ย่อพอดีหน้า" เพื่อไม่ให้ PDF ถูกบีบซ้าย-ขวา</span>';
+        sh.appendChild(guide);
+      }
+    });
+    if (badgeEl) {
+      const baseText = shown === allSheets.length
+        ? (allSheets.length + ' หน้า A4')
+        : ('แสดง ' + shown + ' / ' + allSheets.length + ' หน้า A4');
+      badgeEl.textContent = overflowCount > 0 ? (baseText + ' · เกินขอบ A4 (' + overflowCount + ' หน้า)') : baseText;
+      badgeEl.classList.toggle('warn', overflowCount > 0);
+    }
+    return overflowCount;
   }
 
   function fitSheetsToOnePage(root) {
@@ -87,6 +175,7 @@
       sh.style.minHeight = '';
       if (sheetOverflows(sh)) stillOverflow++;
     });
+    syncMemoDotLines(root);
     return stillOverflow;
   }
 
@@ -110,53 +199,157 @@
     return html;
   }
 
-  async function renderPdfObject(root) {
-    await Promise.all([
-      loadScriptOnce('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'),
-      loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js')
-    ]);
+  let _cachedSarabunCss = null;
 
-    const box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-20000px;top:0;background:#fff;z-index:-1';
-    box.innerHTML = captureCleanSheetsHtml(root);
-    document.body.appendChild(box);
+  async function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(fr.result);
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  }
 
+  async function buildEmbeddedSarabunCss() {
+    if (_cachedSarabunCss !== null) return _cachedSarabunCss;
     try {
-      const sheets = Array.prototype.slice.call(box.querySelectorAll('.sheet'));
-      let pdf = null;
-      for (let i = 0; i < sheets.length; i++) {
-        const sh = sheets[i];
-        const land = sh.classList.contains('land');
-        sh.style.margin = '0';
-        sh.style.boxShadow = 'none';
-        sh.style.outline = 'none';
-        sh.style.minHeight = land ? '210mm' : '297mm';
-        const canvas = await window.html2canvas(sh, {
-          scale: 2,
-          backgroundColor: '#ffffff',
-          useCORS: true,
-          logging: false
-        });
-        const ori = land ? 'l' : 'p';
-        const w = land ? 297 : 210;
-        const h = land ? 210 : 297;
-        if (!pdf) {
-          pdf = new window.jspdf.jsPDF({ orientation: ori, unit: 'mm', format: 'a4' });
-        } else {
-          pdf.addPage('a4', ori);
-        }
-        const imgH = Math.min(h, (w * canvas.height) / canvas.width);
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, imgH);
+      const link = document.querySelector('link[href*="preview.css"]');
+      const baseHref = (link && link.href) ? link.href : window.location.href;
+      const fonts = [
+        { url: new URL('../fonts/THSarabunNew.ttf', baseHref).href, weight: 400 },
+        { url: new URL('../fonts/THSarabunNew-Bold.ttf', baseHref).href, weight: 700 }
+      ];
+      const rules = [];
+      for (let i = 0; i < fonts.length; i++) {
+        const res = await fetch(fonts[i].url);
+        if (!res.ok) continue;
+        const dataUrl = await blobToDataUrl(await res.blob());
+        rules.push(
+          "@font-face{font-family:'TH Sarabun New';src:url('" + dataUrl + "') format('truetype');font-weight:" + fonts[i].weight + ';font-style:normal;}'
+        );
       }
-      return pdf;
+      _cachedSarabunCss = rules.join('\n');
+    } catch (e) {
+      _cachedSarabunCss = '';
+    }
+    return _cachedSarabunCss;
+  }
+
+  async function captureSheetWithHtml2Canvas(sh, land) {
+    await loadScriptOnce('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+    const box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:0;top:0;background:#fff;z-index:1998;pointer-events:none;margin:0;padding:0';
+    box.innerHTML = sh.outerHTML;
+    document.body.appendChild(box);
+    try {
+      const clone = box.querySelector('.sheet');
+      clone.style.margin = '0';
+      clone.style.boxShadow = 'none';
+      clone.style.outline = 'none';
+      clone.style.minHeight = land ? '210mm' : '297mm';
+      syncMemoDotLines(clone);
+      const shW = clone.offsetWidth || (land ? 1123 : 794);
+      const shH = clone.offsetHeight || (land ? 794 : 1123);
+      return await window.html2canvas(clone, {
+        scale: 3,
+        backgroundColor: '#ffffff',
+        useCORS: true,
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        x: 0,
+        y: 0,
+        width: shW,
+        height: shH,
+        windowWidth: Math.max(document.documentElement.clientWidth || 1200, shW + 40),
+        windowHeight: Math.max(document.documentElement.clientHeight || 1200, shH + 40)
+      });
     } finally {
       box.remove();
     }
   }
 
+  async function renderPdfObject(root) {
+    await Promise.all([
+      loadScriptOnce('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'),
+      loadScriptOnce('https://cdn.jsdelivr.net/npm/html-to-image@1.11.13/dist/html-to-image.js').catch(() => {})
+    ]);
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) {}
+    }
+
+    const wasEdit = !!root.querySelector('.sheet.editing');
+    if (wasEdit) setEditable(root, false);
+    root.classList.add('pv-capturing');
+    syncMemoDotLines(root);
+
+    const fontEmbedCSS = window.htmlToImage ? await buildEmbeddedSarabunCss() : '';
+
+    try {
+      const sheets = Array.prototype.slice.call(root.querySelectorAll('.sheet:not(.pv-sheet-hidden)'));
+      if (!sheets.length) throw new Error('ไม่มีหน้าเอกสารที่เลือกสำหรับสร้าง PDF');
+      let pdf = null;
+      for (let i = 0; i < sheets.length; i++) {
+        const sh = sheets[i];
+        const land = sh.classList.contains('land');
+        const shW = sh.offsetWidth || (land ? 1123 : 794);
+        const shH = sh.offsetHeight || (land ? 794 : 1123);
+        let canvas = null;
+
+        // ใช้เอนจินเรนเดอร์ของเบราว์เซอร์โดยตรง (html-to-image / SVG foreignObject) ที่ความละเอียด 3x (~288 DPI) เพื่อให้คมชัดระดับงานพิมพ์และตรงกับหน้าพรีวิว 100%
+        if (window.htmlToImage && typeof window.htmlToImage.toCanvas === 'function') {
+          try {
+            canvas = await window.htmlToImage.toCanvas(sh, {
+              pixelRatio: 3,
+              backgroundColor: '#ffffff',
+              width: shW,
+              height: shH,
+              cacheBust: false,
+              fontEmbedCSS: fontEmbedCSS || undefined,
+              style: {
+                margin: '0',
+                boxShadow: 'none',
+                outline: 'none',
+                transform: 'none'
+              }
+            });
+          } catch (nativeErr) {
+            console.warn('html-to-image fallback to html2canvas:', nativeErr);
+            canvas = null;
+          }
+        }
+
+        if (!canvas) {
+          canvas = await captureSheetWithHtml2Canvas(sh, land);
+        }
+
+        const ori = land ? 'l' : 'p';
+        const w = land ? 297 : 210;
+        const h = land ? 210 : 297;
+        if (!pdf) {
+          pdf = new window.jspdf.jsPDF({ orientation: ori, unit: 'mm', format: 'a4', compress: true });
+        } else {
+          pdf.addPage('a4', ori);
+        }
+        // คงขนาดกระดาษและขอบซ้าย-ขวาให้ตรงกับพรีวิว (เผื่อค่าปัดเศษ 2 มม. ไม่ให้หดขอบ) และฝัง JPEG คุณภาพ 0.95 แบบไม่บีบอัดซ้ำ
+        const rawH = (w * canvas.height) / canvas.width;
+        const overflow = rawH > (h + 2);
+        const fitRatio = overflow ? (h / rawH) : 1;
+        const drawW = w * fitRatio;
+        const drawH = overflow ? h : Math.min(h, rawH);
+        const offsetX = (w - drawW) / 2;
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', offsetX, 0, drawW, drawH, undefined, 'NONE');
+      }
+      return pdf;
+    } finally {
+      root.classList.remove('pv-capturing');
+      if (wasEdit) setEditable(root, true);
+    }
+  }
+
   function printA4Sheets(root) {
     setEditable(root, false);
-    const sheets = root.querySelectorAll('.sheet');
+    const sheets = root.querySelectorAll('.sheet:not(.pv-sheet-hidden)');
     const allLand = sheets.length > 0 && Array.prototype.every.call(sheets, (x) => x.classList.contains('land'));
     let stEl = document.getElementById('ht-pv-page-ori');
     if (!stEl) {
@@ -227,6 +420,107 @@
     };
   }
 
+  function buildDocGroupFilter(toolsEl, root, badgeEl) {
+    const getSheets = () => Array.prototype.slice.call(root.querySelectorAll('.sheet'));
+    const sheets = getSheets();
+    const groups = { approval: 0, voucher: 0 };
+    const labelOrder = [];
+    const labelCounts = {};
+    sheets.forEach((sh) => {
+      const g = sh.getAttribute('data-doc-group') || '';
+      if (g === 'approval') groups.approval++;
+      else if (g === 'voucher') groups.voucher++;
+      const lbl = sh.getAttribute('data-doc-label') || '';
+      if (lbl) {
+        if (!labelCounts[lbl]) labelOrder.push(lbl);
+        labelCounts[lbl] = (labelCounts[lbl] || 0) + 1;
+      }
+    });
+
+    const hasBothGroups = groups.approval > 0 && groups.voucher > 0;
+    if (!hasBothGroups && labelOrder.length <= 1) return null;
+
+    let activeGroup = 'all';
+    let activeLabel = '__all__';
+
+    const grp = document.createElement('div');
+    grp.className = 'pl-g pv-doc-filter';
+    grp.innerHTML =
+      '<label>ชุดเอกสาร:</label>' +
+      (hasBothGroups
+        ? ('<button type="button" class="on" data-dg="all">ทั้งหมด (' + sheets.length + ')</button>' +
+           '<button type="button" data-dg="approval">ชุดขออนุมัติ/ยืม (' + groups.approval + ')</button>' +
+           '<button type="button" data-dg="voucher">ใบเซ็นรับ/หลักฐานจ่าย (' + groups.voucher + ')</button>')
+        : '') +
+      (labelOrder.length > 1
+        ? ('<select data-dl="1" title="เลือกดูเฉพาะแบบฟอร์ม">' +
+            '<option value="__all__">แสดงทุกแบบฟอร์มในกลุ่ม</option>' +
+            labelOrder.map((lbl) => '<option value="' + escHtml(lbl) + '">' + escHtml(lbl) + ' (' + labelCounts[lbl] + ' หน้า)</option>').join('') +
+          '</select>')
+        : '');
+    toolsEl.insertBefore(grp, toolsEl.firstChild);
+
+    const applyFilter = () => {
+      const list = getSheets();
+      let shown = 0;
+      let lastVis = null;
+      list.forEach((sh) => {
+        const g = sh.getAttribute('data-doc-group') || '';
+        const lbl = sh.getAttribute('data-doc-label') || '';
+        const matchG = activeGroup === 'all' || g === activeGroup;
+        const matchL = activeLabel === '__all__' || lbl === activeLabel;
+        const vis = matchG && matchL;
+        sh.classList.toggle('pv-sheet-hidden', !vis);
+        sh.classList.remove('pv-last-visible');
+        if (vis) {
+          shown++;
+          lastVis = sh;
+        }
+      });
+      if (lastVis) lastVis.classList.add('pv-last-visible');
+      if (badgeEl) {
+        badgeEl.textContent = shown === list.length
+          ? (list.length + ' หน้า A4')
+          : ('แสดง ' + shown + ' / ' + list.length + ' หน้า A4');
+      }
+      syncMemoDotLines(root);
+      syncOverflowIndicators(root, badgeEl);
+    };
+
+    grp.querySelectorAll('button[data-dg]').forEach((btn) => {
+      btn.onclick = () => {
+        activeGroup = btn.getAttribute('data-dg') || 'all';
+        activeLabel = '__all__';
+        const dlSel = grp.querySelector('select[data-dl]');
+        if (dlSel) dlSel.value = '__all__';
+        grp.querySelectorAll('button[data-dg]').forEach((b) => b.classList.toggle('on', b === btn));
+        applyFilter();
+      };
+    });
+
+    const dlSel = grp.querySelector('select[data-dl]');
+    if (dlSel) {
+      dlSel.onchange = () => {
+        activeLabel = dlSel.value || '__all__';
+        if (activeLabel !== '__all__') {
+          activeGroup = 'all';
+          grp.querySelectorAll('button[data-dg]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-dg') === 'all'));
+        }
+        applyFilter();
+      };
+    }
+
+    return {
+      reset: () => {
+        activeGroup = 'all';
+        activeLabel = '__all__';
+        grp.querySelectorAll('button[data-dg]').forEach((b) => b.classList.toggle('on', b.getAttribute('data-dg') === 'all'));
+        if (dlSel) dlSel.value = '__all__';
+        applyFilter();
+      }
+    };
+  }
+
   /**
    * เปิดหน้าต่าง A4 Document Preview Engine
    * @param {string} sheetsHtml HTML ที่มี .sheet หนึ่งหรือหลายแผ่น
@@ -278,6 +572,7 @@
 
     const pagesRoot = bg.querySelector('#pv-pages');
     const toolsEl = bg.querySelector('#pv-tools');
+    const badgeEl = bg.querySelector('#pv-pg-badge');
     const saved = getSavedPrefs(docKey);
     let st = {
       ori: saved.ori || 'auto',
@@ -296,9 +591,25 @@
       applyLayout(pagesRoot, st);
       if (st.fs === 'fit') fitSheetsToOnePage(pagesRoot);
       toggleThaiDigits(pagesRoot, st.dg === 'th');
+      syncMemoDotLines(pagesRoot);
+      syncOverflowIndicators(pagesRoot, badgeEl);
       if (shouldSave) savePrefs(docKey, st);
     };
+    protectThaiPhrases(pagesRoot);
     applyAll(false);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (document.body.contains(bg)) {
+          if (st.fs === 'fit') fitSheetsToOnePage(pagesRoot);
+          syncMemoDotLines(pagesRoot);
+          syncOverflowIndicators(pagesRoot, badgeEl);
+        }
+      }).catch(() => {});
+    }
+    pagesRoot.addEventListener('input', () => {
+      syncMemoDotLines(pagesRoot);
+      syncOverflowIndicators(pagesRoot, badgeEl);
+    });
 
     ['ori', 'fs', 'm', 'dg'].forEach((k) => {
       sel(k).onchange = () => {
@@ -308,12 +619,14 @@
     });
 
     const sw = buildSignSwitcher(toolsEl, pagesRoot, o.settings);
+    const docFilter = buildDocGroupFilter(toolsEl, pagesRoot, bg.querySelector('#pv-pg-badge'));
 
     bg.querySelector('#pv-btn-fit').onclick = () => {
       st.fs = 'fit';
       sel('fs').value = 'fit';
       applyLayout(pagesRoot, st);
       const over = fitSheetsToOnePage(pagesRoot);
+      syncOverflowIndicators(pagesRoot, badgeEl);
       savePrefs(docKey, st);
       notify(over ? ('ย่อแล้ว แต่ยังมี ' + over + ' หน้าที่เกินขอบ (ลองเลือกขอบแคบ)') : 'ย่อขนาดให้พอดีหน้า A4 เรียบร้อย');
     };
@@ -335,6 +648,8 @@
       sel('dg').value = 'ar';
       editBtn.classList.remove('on');
       if (sw) sw.reset();
+      if (docFilter) docFilter.reset();
+      protectThaiPhrases(pagesRoot);
       applyAll(true);
       notify('คืนค่ารูปแบบเอกสารเริ่มต้นแล้ว');
     };

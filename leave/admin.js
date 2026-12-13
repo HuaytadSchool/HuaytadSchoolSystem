@@ -94,7 +94,7 @@ const AUDIT_ACTION_LABELS = {
   leave_submit: 'ยื่นใบลา', leave_edit: 'แก้ไขใบลา', leave_approve: 'อนุมัติใบลา', leave_reject: 'ปฏิเสธใบลา', leave_cancel: 'ยกเลิกใบลา',
   leave_on_behalf: 'บันทึกใบลาแทน', user_approve: 'อนุมัติผู้ใช้', user_reject: 'ปฏิเสธผู้ใช้', user_create: 'เพิ่มผู้ใช้',
   user_update: 'แก้ไขผู้ใช้', user_delete: 'ลบผู้ใช้', quota_update: 'แก้โควตา', holiday_create: 'เพิ่มวันหยุด',
-  holiday_update: 'แก้วันหยุด', holiday_delete: 'ลบวันหยุด', yearly_reset: 'ยกยอดข้ามปี', settings_save: 'ตั้งค่าระบบ'
+  holiday_update: 'แก้วันหยุด', holiday_delete: 'ลบวันหยุด', yearly_reset: 'ยกยอดข้ามปี', auto_yearly_reset: 'ยกยอดข้ามปีอัตโนมัติ', settings_save: 'ตั้งค่าระบบ', settings_update: 'ตั้งค่าระบบ'
 };
 
 function getAuditCategory(action) {
